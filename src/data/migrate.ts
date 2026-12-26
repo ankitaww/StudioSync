@@ -13,6 +13,16 @@ const MIGRATIONS: ((data: Raw) => Raw)[] = [
   (data) => data,
   // 1 → 2: a batch's days became dated schedules, so a change leaves the past alone.
   (data) => ({ ...data, batches: rows(data.batches).map(({ days, ...batch }) => ({ ...batch, schedules: [{ from: '2000-01-01', days }] })) }),
+  // 2 → 3: receipt numbers in date order, voiding, and the institute's name.
+  (data) => {
+    const inOrder = rows(data.payments).map((p, i) => ({ id: p.id, paidOn: String(p.paidOn), i })).sort((a, b) => (a.paidOn < b.paidOn ? -1 : a.paidOn > b.paidOn ? 1 : a.i - b.i))
+    const numbers = new Map(inOrder.map((p, i) => [p.id, i + 1]))
+    return {
+      ...data,
+      payments: rows(data.payments).map((p) => ({ ...p, receiptNo: numbers.get(p.id), voidedOn: null, voidReason: '' })),
+      settings: { ...(data.settings as Raw), instituteName: '', nextReceiptNo: inOrder.length + 1 },
+    }
+  },
 ]
 export const DATA_VERSION = MIGRATIONS.length
 

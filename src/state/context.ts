@@ -6,6 +6,8 @@ import type { Store } from './store'
 export type Dialog =
   | { type: 'student'; id: string; month: Month }
   | { type: 'pay'; id: string }
+  | { type: 'correct'; paymentId: string }
+  | { type: 'receipt'; paymentId: string }
   | { type: 'message'; title: string; text: string }
   | { type: 'addStudent' }
   | { type: 'addBatch' }

@@ -16,6 +16,7 @@ export function StudentDialog({ id, month }: { id: string; month: Month }) {
   const left = book.leftOn(id)
   const active = live && left === null
   const options = active && l.credits.length ? book.makeUpOptions(id, Array.from({ length: 10 }, (_, i) => addDays(book.today, i))).slice(0, 4) : []
+  const payments = book.paymentsOf(id)
   const phone = s.phone || 'no number'
 
   return (
@@ -53,6 +54,18 @@ export function StudentDialog({ id, month }: { id: string; month: Month }) {
             </> : <span className="red">{rupees(l.balance)} due</span>}
           </div>
         </div>
+        {payments.length > 0 && <div><h3 style={{ marginBottom: 8 }}>Payments</h3>
+          {payments.map((p) => (
+            <div className="kid" key={p.id} style={{ flexWrap: 'wrap' }}>
+              <span className="n" style={{ minWidth: 150 }}><b className={p.voidedOn ? 'void' : ''}>{rupees(p.amount)}, {p.mode}</b><small>{shortDate(p.paidOn)} {p.paidOn.slice(0, 4)}, receipt {p.receiptNo}</small>
+                {p.voidedOn && <small>Voided {shortDate(p.voidedOn)}: {p.voidReason}</small>}</span>
+              {!p.voidedOn && <span className="row flat">
+                <button aria-label={`Receipt ${p.receiptNo}`} onClick={() => show({ type: 'receipt', paymentId: p.id })}>Receipt</button>
+                <button aria-label={`Correct receipt ${p.receiptNo}`} onClick={() => show({ type: 'correct', paymentId: p.id })}>Correct</button>
+              </span>}
+            </div>
+          ))}
+        </div>}
         {active && <label>{s.joinDate > book.today ? 'Batch' : 'Batch, from the next day'}
           <select value={own.id} onChange={(e) => {
             const to = e.target.value

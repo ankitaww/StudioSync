@@ -38,9 +38,12 @@ export function seed(): StudioData {
       if (!UNPAID.includes(name)) data.payments.push({
         id: `p${n}`, studentId: id, amount: HALF_PAID.includes(name) ? 1500 : late ? 2250 : 3000,
         mode: PAID_CASH.includes(name) ? 'Cash' : 'UPI', paidOn: late ? '2027-01-11' : `2027-01-0${(n % 6) + 1}`,
+        receiptNo: 0, voidedOn: null, voidReason: '',
       })
     }
   })
+  ;[...data.payments].sort((a, b) => (a.paidOn < b.paidOn ? -1 : a.paidOn > b.paidOn ? 1 : 0)).forEach((p, i) => { p.receiptNo = i + 1 })
+  data.settings.nextReceiptNo = data.payments.length + 1
   const idOf = (name: string) => data.students.find((s) => s.name === name)!.id
   const book = createBook(data, SEED_TODAY)
   for (const date of daysIn('2027-01').filter((d) => d <= SEED_TODAY)) {

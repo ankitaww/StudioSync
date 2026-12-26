@@ -55,7 +55,11 @@ export const addStudent = (data: StudioData, student: Student, batchId: string, 
 })
 
 export const addPayment = (data: StudioData, id: string, studentId: string, amount: number, mode: PaymentMode, paidOn: ISODate): StudioData =>
-  ({ ...data, payments: [...data.payments, { id, studentId, amount: Math.round(amount), mode, paidOn }] })
+  ({
+    ...data,
+    settings: { ...data.settings, nextReceiptNo: data.settings.nextReceiptNo + 1 },
+    payments: [...data.payments, { id, studentId, amount: Math.round(amount), mode, paidOn, receiptNo: data.settings.nextReceiptNo, voidedOn: null, voidReason: '' }],
+  })
 
 /** Moves a student from tomorrow, or from their first day if they haven't started. */
 export function switchBatch(data: StudioData, today: ISODate, studentId: string, batchId: string, enrolmentId: string): StudioData {

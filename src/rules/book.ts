@@ -1,6 +1,7 @@
 import { addMonths, daysIn, firstDay, lastDay, maxOf, monthOf, monthRange, weekday } from './dates'
 import { daysOn, meetsOn } from './schedule'
-import type { Attendance, Batch, Enrolment, ISODate, Month, Session, Student, StudioData, Term } from './types'
+import { byPaidOn, counts } from './payments'
+import type { Attendance, Batch, Enrolment, ISODate, Month, Payment, Session, Student, StudioData, Term } from './types'
 
 export type SlotStatus = 'present' | 'absent' | 'unmarked' | 'next'
 /** One held class of the student's own batch. */
@@ -70,7 +71,7 @@ export function createBook(data: StudioData, today: ISODate) {
   for (const list of enrolments.values()) list.sort((a, b) => (a.startDate < b.startDate ? -1 : 1))
   const bySession = group(data.attendance, (a) => a.sessionId)
   const visitRows = group(data.attendance.filter((a) => a.kind === 'visit'), (a) => a.studentId)
-  const payments = group(data.payments, (p) => p.studentId)
+  const payments = group(data.payments.filter(counts), (p) => p.studentId)
 
   const need = <T,>(value: T | undefined, what: string): T => {
     if (value === undefined) throw new Error(`Missing ${what}`)
@@ -235,6 +236,16 @@ export function createBook(data: StudioData, today: ISODate) {
     return result
   }
 
+  /** All of a student's payments, voided ones included, newest first. */
+  const paymentsOf = (id: string) => data.payments.filter((p) => p.studentId === id).sort((a, b) => byPaidOn(b, a))
+  /** What was left once a payment was in: bills up to its month, less payments up to it. Negative is paid ahead. */
+  function balanceAfter(payment: Payment) {
+    const month = monthOf(payment.paidOn)
+    const h = history(payment.studentId)
+    const billed = h.plans.filter((p) => p.month <= month).reduce((a, p) => a + chargeOf(p, h.visits), 0)
+    return billed - (payments.get(payment.studentId) ?? []).filter((p) => byPaidOn(p, payment) <= 0).reduce((a, p) => a + p.amount, 0)
+  }
+
   // --- Lists and totals --------------------------------------------------------------
   const hasLeft = (id: string, month: Month = currentMonth) => {
     const left = leftOn(id)
@@ -255,7 +266,7 @@ export function createBook(data: StudioData, today: ISODate) {
     const list = billedIn(month)
     const ledgersIn = list.map((s) => ledger(s.id, month))
     const ids = new Set(list.map((s) => s.id))
-    const mode = (m: 'UPI' | 'Cash') => data.payments
+    const mode = (m: 'UPI' | 'Cash') => data.payments.filter(counts)
       .filter((p) => ids.has(p.studentId) && p.mode === m && (month >= currentMonth ? monthOf(p.paidOn) >= month : monthOf(p.paidOn) === month))
       .reduce((a, p) => a + p.amount, 0)
     const add = (f: (l: Ledger) => number) => ledgersIn.reduce((a, l) => a + f(l), 0)
@@ -282,7 +293,7 @@ export function createBook(data: StudioData, today: ISODate) {
   return {
     data, today, currentMonth, settings, student, batch, holidays, session, isHeld, batchesOn, scheduledDates, heldDates,
     leftOn, hasLeft, currentBatch, attends, roster, size, isFull, openSeats, visitorsAt, isAbsent, recordOf, enrolmentsOf, freeSeatsAt, isBilled, termFor,
-    ledger, allVisits: (id: string) => history(id).visits, studentsIn, billedIn, feeTotals, unmarkedClasses, makeUpOptions, nextBill,
+    paymentsOf, balanceAfter, ledger, allVisits: (id: string) => history(id).visits, studentsIn, billedIn, feeTotals, unmarkedClasses, makeUpOptions, nextBill,
   }
 }
 export type Book = ReturnType<typeof createBook>

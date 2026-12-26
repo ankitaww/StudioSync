@@ -1,6 +1,6 @@
 import { applyChanges, diff, isEmpty, type Changes, type Repository } from '../data/repository'
 import { validate } from '../data/validate'
-import { createBook, settle, type Book, type ISODate, type StudioData } from '../rules'
+import { createBook, keepReceiptCounter, settle, type Book, type ISODate, type StudioData } from '../rules'
 
 export interface Toast { id: number; text: string; canUndo: boolean }
 export interface Snapshot { book: Book; toast: Toast | null }
@@ -67,13 +67,13 @@ export async function createStore(repo: Repository, start: ISODate, fresh: () =>
       if (!undoTo) return
       const { changes, today } = undoTo
       undoTo = null
-      emit({ book: moveTo(applyChanges(snapshot.book.data, changes), today).book, toast: null })
+      emit({ book: moveTo(keepReceiptCounter(applyChanges(snapshot.book.data, changes), snapshot.book.settings.nextReceiptNo), today).book, toast: null })
     },
     dismiss(id: number) { if (snapshot.toast?.id === id) { undoTo = null; emit({ toast: null }) } },
     /** Swaps in a whole set of records, all or nothing. Can't be undone. Rejects, changing nothing, if they can't be saved. */
     async replace(data: StudioData, text: string) {
       const { today } = snapshot.book
-      const next = settle(data, today)
+      const next = settle(keepReceiptCounter(data, snapshot.book.settings.nextReceiptNo), today)
       await queue
       await repo.replace(next)
       undoTo = null

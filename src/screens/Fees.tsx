@@ -2,7 +2,7 @@ import { MonthNav } from '../components/MonthNav'
 import { ScreenShell } from '../components/Shell'
 import { batchName, longDate, plural, rupees, shortDate } from '../format'
 import { feeReminder } from '../messages'
-import { DAY_LONG, monthName, monthOf, weekday, type Ledger } from '../rules'
+import { byPaidOn, counts, DAY_LONG, monthName, monthOf, weekday, type Ledger } from '../rules'
 import { useApp } from '../state/context'
 
 const FILTERS = [['due', 'Due'], ['paid', 'Paid'], ['all', 'All']] as const
@@ -19,7 +19,7 @@ export function Fees() {
     .sort((a, b) => b.l.balance - a.l.balance || a.s.name.localeCompare(b.s.name))
   const status = (id: string, l: Ledger) => {
     if (l.balance) return l.received ? `${rupees(l.received)} paid so far` : live ? 'Nothing paid yet' : 'Nothing paid'
-    const last = book.data.payments.filter((p) => p.studentId === id && monthOf(p.paidOn) <= month).sort((a, b) => (a.paidOn <= b.paidOn ? -1 : 1)).at(-1)
+    const last = book.data.payments.filter((p) => p.studentId === id && counts(p) && monthOf(p.paidOn) <= month).sort(byPaidOn).at(-1)
     return last ? `Paid ${shortDate(last.paidOn)}, ${last.mode}` : 'Nothing to pay'
   }
   return (

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ScreenShell } from '../components/Shell'
 import { monthTitle, rupees, shortDate } from '../format'
-import { changeRules, type JoinRule } from '../rules'
+import { changeRules, setInstituteName, type JoinRule } from '../rules'
 import { useApp } from '../state/context'
 
 /** Saves when the field is left or Enter is pressed. A blank or part-rupee entry goes back to what it was. */
@@ -13,6 +13,12 @@ function RupeeField({ label, value, onSave }: { label: string; value: number; on
     else if (n !== value) onSave(n)
   }
   return <label>{label}<input type="number" min="0" step="1" inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') save() }} /></label>
+}
+
+function NameField({ value, onSave }: { value: string; onSave: (name: string) => void }) {
+  const [text, setText] = useState(value)
+  const save = () => { if (text.trim() !== value) onSave(text) }
+  return <label>Institute name, shown on receipts<input maxLength={60} value={text} onChange={(e) => setText(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') save() }} /></label>
 }
 
 export function Rules() {
@@ -51,6 +57,9 @@ export function Rules() {
           {facts.map(([title, text]) => <div className="kid" key={title}><span className="n"><b>{title}</b><small style={{ fontSize: 15 }}>{text}</small></span></div>)}
         </section>
       </div>
+      <section className="stk narrow"><h2 style={{ margin: 0 }}>Receipts</h2>
+        <NameField key={r.instituteName} value={r.instituteName} onSave={(name) => act('Institute name saved', (d) => setInstituteName(d, name))} />
+      </section>
       <section><h2>Records</h2>
         <p>{lastBackup ? `Last backup downloaded ${shortDate(lastBackup)} ${lastBackup.slice(0, 4)}.` : 'No backup has been made in this browser yet.'} Records are only in this browser, so download one often.</p>
         <p className="mut" style={{ margin: '6px 0 14px' }}>The file holds children’s names, phone numbers and fees. Keep it private.</p>

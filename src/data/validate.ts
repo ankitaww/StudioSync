@@ -18,6 +18,7 @@ const schedules: Check = (x) => Array.isArray(x) && x.length > 0 && x.every((s) 
 /** The type of every field. A new field needs a line here and a step in migrate.ts. */
 const SETTINGS: { [F in keyof StudioData['settings']]: Check } = {
   termFee: number, classCount: number, extraClassCharge: number, joinRule: oneOf('part', 'full'), billingStartMonth: month, creditExpiryMonths: orNull(number),
+  instituteName: text, nextReceiptNo: number,
 }
 const FIELDS: { [T in Table]: { [F in keyof StudioData[T][number]]: Check } } = {
   students: { id, name: id, phone: text, joinDate: date },
@@ -26,7 +27,7 @@ const FIELDS: { [T in Table]: { [F in keyof StudioData[T][number]]: Check } } = 
   holidays: { date, name: text },
   sessions: { id, batchId: id, date, status: oneOf('scheduled', 'cancelled'), marked: flag },
   terms: { studentId: id, billingMonth: month, fee: number, classCount: number, extraClassCharge: number, joinRule: oneOf('part', 'full') },
-  payments: { id, studentId: id, amount: number, mode: oneOf('UPI', 'Cash'), paidOn: date },
+  payments: { id, studentId: id, amount: number, mode: oneOf('UPI', 'Cash'), paidOn: date, receiptNo: number, voidedOn: orNull(date), voidReason: text },
   attendance: { sessionId: id, studentId: id, kind: oneOf('regular', 'visit'), status: oneOf('present', 'absent'), creditKey: orNull(id) },
 }
 
@@ -44,6 +45,9 @@ export function validate(data: StudioData): void {
   for (const table of TABLES) unique(table, (data[table] as never[]).map(KEYS[table] as (row: never) => string))
   // A credit belongs to one student, so its key is only unique together with theirs.
   unique('use of a credit', data.attendance.filter((a) => a.creditKey !== null).map((a) => `${a.studentId}|${a.creditKey}`))
+
+  unique('receipt number', data.payments.map((p) => String(p.receiptNo)))
+  if (!Number.isInteger(data.settings.nextReceiptNo) || data.payments.some((p) => !Number.isInteger(p.receiptNo) || p.receiptNo < 1 || p.receiptNo >= data.settings.nextReceiptNo)) throw new Error('The receipt numbers are out of step')
 
   const rupees = (what: string, n: number, min = 0) => {
     if (!Number.isSafeInteger(n) || n < min) throw new Error(`${what} must be in whole rupees`)

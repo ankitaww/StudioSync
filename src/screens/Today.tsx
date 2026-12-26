@@ -44,6 +44,8 @@ function ClassCard({ batch: b }: { batch: Batch }) {
   const roster = book.roster(b.id, day)
   const visitors = book.visitorsAt(b.id, day)
   const absent = roster.filter((s) => book.isAbsent(b.id, day, s.id))
+  // Joined the batch, or were given an earlier joining date, after this class was saved.
+  const unknown = marked ? roster.filter((s) => book.recordOf(b.id, day, s.id) === null) : []
   const off = !book.isHeld(b.id, day)
   const future = day > book.today
   const open = view.openBatch === b.id
@@ -57,7 +59,7 @@ function ClassCard({ batch: b }: { batch: Batch }) {
       <div className="row">
         <div className="sp"><div className="big time">{clock(b.time)}</div>{b.level}, {plural(roster.length, 'student')}{visitors.length ? ` and ${plural(visitors.length, 'visitor')}` : ''}</div>
         {off ? <><span className="red">Cancelled</span><button onClick={() => act('Class restored', (d) => setCancelled(d, b.id, day, false))}>Restore</button></> : <>
-          <span className="tag">{marked ? `${roster.length - absent.length + visitors.length} present` : future ? 'Upcoming' : 'Not marked'}</span>
+          <span className="tag">{marked ? `${roster.length - absent.length - unknown.length + visitors.length} present` : future ? 'Upcoming' : 'Not marked'}</span>
           <button aria-expanded={open} aria-label={`${open ? 'Close' : future ? 'View' : marked ? 'Edit' : 'Mark'} ${clock(b.time)} class`} onClick={() => setView({ openBatch: open ? null : b.id })}>{open ? 'Close' : future ? 'View' : marked ? 'Edit' : 'Mark'}</button>
         </>}
       </div>
@@ -73,7 +75,7 @@ function ClassCard({ batch: b }: { batch: Batch }) {
               <div className="row flat" key={s.id}>
                 <button className="kid" aria-pressed={away} disabled={future} onClick={() => act('', (d) => toggleAbsent(d, b.id, day, s.id))}>
                   <span className="n"><b>{s.name}</b><small>{at >= l.entitlement ? `Free class, ${l.entitlement} already done` : `Class ${at + 1} of ${l.entitlement}`}{due ? `, ${rupees(due)} due` : ''}</small></span>
-                  <span className="tag">{future ? 'Expected' : away ? 'Absent' : 'Present'}</span>
+                  <span className="tag">{future ? 'Expected' : away ? 'Absent' : unknown.includes(s) ? 'Not marked' : 'Present'}</span>
                 </button>
                 {away && marked && <button aria-label={`Message about ${s.name}`} onClick={() => show({ type: 'message', title: 'Absence message', text: absence(s, day, book.ledger(s.id).credits.length > 0) })}>Message</button>}
               </div>
@@ -84,7 +86,7 @@ function ClassCard({ batch: b }: { batch: Batch }) {
             const charge = book.termFor(s, monthOf(day)).extraClassCharge
             return (
               <div className="kid" key={s.id}>
-                <span className="n"><b>{s.name}</b><small>Visiting from {dayList(book.currentBatch(s.id))}</small></span>
+                <span className="n"><b>{s.name}</b><small>Visiting from {dayList(book.currentBatch(s.id), day)}</small></span>
                 <span className="tag">{visit?.creditKey ? 'Compensation' : `Extra, ${charge ? rupees(charge) : 'free'}`}</span>
                 <button aria-label={`Remove ${s.name}`} onClick={() => act(`${s.name} removed`, (d) => removeVisit(d, b.id, day, s.id))}>✕</button>
               </div>

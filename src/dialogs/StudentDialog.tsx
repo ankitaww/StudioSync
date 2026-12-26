@@ -5,7 +5,7 @@ import { addDays, addVisit, DAY_SHORT, dayOfMonth, firstDay, markLeft, monthName
 import { useApp } from '../state/context'
 
 const STATUS: Record<SlotStatus, string> = { present: 'Came', absent: 'Missed', next: 'To come', unmarked: 'Not marked' }
-const GAP: Record<GapReason, string> = { holiday: 'Lost to a holiday', cancelled: 'Class cancelled', joined: 'Before joining' }
+const GAP: Record<GapReason, string> = { holiday: 'Lost to a holiday', cancelled: 'Class cancelled', joined: 'Before joining', timetable: 'Timetable changed' }
 
 export function StudentDialog({ id, month }: { id: string; month: Month }) {
   const { book, act, show } = useApp()
@@ -21,7 +21,8 @@ export function StudentDialog({ id, month }: { id: string; month: Month }) {
   return (
     <Modal title={s.name} onClose={() => show(null)}>
       <div className="stk">
-        <p>{batchName(own)}. Parent: {phone}.{s.joinDate > firstDay(month) && ` ${s.joinDate > book.today ? 'Joins' : 'Joined'} ${shortDate(s.joinDate)}.`}{left && ` Left ${shortDate(left)}.`}</p>
+        <p>{batchName(own, book.today)}. Parent: {phone}.{s.joinDate > firstDay(month) && ` ${s.joinDate > book.today ? 'Joins' : 'Joined'} ${shortDate(s.joinDate)}.`}{left && ` Left ${shortDate(left)}.`}</p>
+        <p><button onClick={() => show({ type: 'editStudent', id })}>Edit details</button></p>
         {l.entitlement > 0 && <div className="term">{Array.from({ length: l.entitlement }, (_, i) => {
           const slot = l.slots[i]
           if (slot) return <div key={i} className={slot.status}><b>{dayOfMonth(slot.date)}</b>{DAY_SHORT[weekday(slot.date)]}<br />{STATUS[slot.status]}</div>
@@ -56,11 +57,11 @@ export function StudentDialog({ id, month }: { id: string; month: Month }) {
           <select value={own.id} onChange={(e) => {
             const to = e.target.value
             const from = s.joinDate > book.today ? s.joinDate : addDays(book.today, 1)
-            act(`Moves to ${batchName(book.batch(to))} from ${shortDate(from)}`, (d, today) => switchBatch(d, today, id, to, newId()))
+            act(`Moves to ${batchName(book.batch(to), book.today)} from ${shortDate(from)}`, (d, today) => switchBatch(d, today, id, to, newId()))
           }}>
             {book.data.batches.map((b) => {
               const full = b.id !== own.id && book.isFull(b)
-              return <option key={b.id} value={b.id} disabled={full}>{batchName(b)}{full ? ' (full)' : ''}</option>
+              return <option key={b.id} value={b.id} disabled={full}>{batchName(b, book.today)}{full ? ' (full)' : ''}</option>
             })}
           </select>
         </label>}

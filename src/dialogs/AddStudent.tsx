@@ -29,7 +29,7 @@ export function AddStudent() {
         <label>Name<input required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} /></label>
         <label>Parent’s phone<input type="tel" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
         <label>Batch<select value={batchId} onChange={(e) => setBatchId(e.target.value)}>
-          {batches.map((b) => <option key={b.id} value={b.id}>{batchName(b)} ({book.size(b.id)}/{b.seats})</option>)}
+          {batches.map((b) => <option key={b.id} value={b.id}>{batchName(b, book.today)} ({book.size(b.id)}/{b.seats})</option>)}
         </select></label>
         <label>Joins on<input type="date" required min={min} value={joinDate} onChange={(e) => setJoinDate(e.target.value)} /></label>
         <div className="note" aria-live="polite">

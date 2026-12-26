@@ -11,6 +11,8 @@ export type Dialog =
   | { type: 'addBatch' }
   | { type: 'addHoliday' }
   | { type: 'restore' }
+  | { type: 'editStudent'; id: string }
+  | { type: 'editBatch'; batchId: string }
 
 /** What is being looked at. Kept while moving between screens, and never saved. */
 export interface View {

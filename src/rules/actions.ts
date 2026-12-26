@@ -13,7 +13,10 @@ const without = (rows: Attendance[], sid: string, studentId: string) => rows.fil
 
 export function toggleAbsent(data: StudioData, batchId: string, date: ISODate, studentId: string): StudioData {
   const sid = sessionId(batchId, date)
-  const absent = data.attendance.some((a) => a.sessionId === sid && a.studentId === studentId && a.status === 'absent')
+  const known = data.attendance.find((a) => a.sessionId === sid && a.studentId === studentId)
+  // In a class saved without them, the first tap records that they came.
+  const unknown = !known && data.sessions.some((s) => s.id === sid && s.marked)
+  const absent = unknown || known?.status === 'absent'
   const row: Attendance = { sessionId: sid, studentId, kind: 'regular', status: absent ? 'present' : 'absent', creditKey: null }
   const next = editSession(data, batchId, date, {})
   return { ...next, attendance: [...without(next.attendance, sid, studentId), row] }

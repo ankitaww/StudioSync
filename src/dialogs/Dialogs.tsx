@@ -3,6 +3,8 @@ import { useApp } from '../state/context'
 import { AddBatch } from './AddBatch'
 import { AddHoliday } from './AddHoliday'
 import { AddStudent } from './AddStudent'
+import { EditBatch } from './EditBatch'
+import { EditStudent } from './EditStudent'
 import { MessageDialog } from './MessageDialog'
 import { PaymentDialog } from './PaymentDialog'
 import { RestoreDialog } from './RestoreDialog'
@@ -19,6 +21,8 @@ export function Dialogs() {
     case 'addStudent': return <AddStudent />
     case 'addBatch': return <AddBatch />
     case 'addHoliday': return <AddHoliday />
+    case 'editStudent': return <EditStudent id={dialog.id} />
+    case 'editBatch': return <EditBatch batchId={dialog.batchId} />
     case 'restore': return <RestoreDialog />
   }
 }

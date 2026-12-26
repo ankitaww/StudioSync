@@ -13,13 +13,15 @@ const oneOf = (...values: string[]): Check => (x) => values.includes(x as string
 const orNull = (check: Check): Check => (x) => x === null || check(x)
 const weekdays: Check = (x) => Array.isArray(x) && x.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)
 
+const schedules: Check = (x) => Array.isArray(x) && x.length > 0 && x.every((s) => typeof s === 'object' && s !== null && date(s.from) && weekdays(s.days))
+
 /** The type of every field. A new field needs a line here and a step in migrate.ts. */
 const SETTINGS: { [F in keyof StudioData['settings']]: Check } = {
   termFee: number, classCount: number, extraClassCharge: number, joinRule: oneOf('part', 'full'), billingStartMonth: month, creditExpiryMonths: orNull(number),
 }
 const FIELDS: { [T in Table]: { [F in keyof StudioData[T][number]]: Check } } = {
   students: { id, name: id, phone: text, joinDate: date },
-  batches: { id, level: oneOf('Beginners', 'Intermediate', 'Advanced'), days: weekdays, time, seats: number },
+  batches: { id, level: oneOf('Beginners', 'Intermediate', 'Advanced'), schedules, time, seats: number },
   enrolments: { id, studentId: id, batchId: id, startDate: date, endDate: orNull(date) },
   holidays: { date, name: text },
   sessions: { id, batchId: id, date, status: oneOf('scheduled', 'cancelled'), marked: flag },
@@ -51,7 +53,8 @@ export function validate(data: StudioData): void {
   if (!Number.isInteger(data.settings.classCount) || data.settings.classCount < 1) throw new Error('A term needs at least one class')
   for (const p of data.payments) rupees('A payment', p.amount, 1)
   for (const b of data.batches) {
-    if (new Set(b.days).size < 2) throw new Error('A batch needs at least two days')
+    if (b.schedules.some((s) => new Set(s.days).size < 2)) throw new Error('A batch needs at least two days')
+    if (b.schedules.some((s, i) => i > 0 && s.from <= b.schedules[i - 1]!.from)) throw new Error('A batch’s days are out of order')
     if (!Number.isInteger(b.seats) || b.seats < 1) throw new Error('A batch needs at least one seat')
   }
 

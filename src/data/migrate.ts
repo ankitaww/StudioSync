@@ -2,6 +2,7 @@ import type { StudioData } from '../rules'
 import { TABLES } from './repository'
 
 type Raw = Record<string, unknown>
+const rows = (table: unknown) => table as Raw[]
 
 /**
  * One step per change in the shape of the records. MIGRATIONS[n] turns version n into n + 1.
@@ -10,6 +11,8 @@ type Raw = Record<string, unknown>
 const MIGRATIONS: ((data: Raw) => Raw)[] = [
   // 0 → 1: records had no version. Nothing else changed.
   (data) => data,
+  // 1 → 2: a batch's days became dated schedules, so a change leaves the past alone.
+  (data) => ({ ...data, batches: rows(data.batches).map(({ days, ...batch }) => ({ ...batch, schedules: [{ from: '2000-01-01', days }] })) }),
 ]
 export const DATA_VERSION = MIGRATIONS.length
 

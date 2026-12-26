@@ -35,7 +35,7 @@ export function Fees() {
       <section>
         {list.map(({ s, l }) => (
           <div className="kid" key={s.id} style={{ flexWrap: 'wrap' }}>
-            <span className="n" style={{ minWidth: 150 }}><b>{s.name}</b><small>{batchName(book.currentBatch(s.id))}</small></span>
+            <span className="n" style={{ minWidth: 150 }}><b>{s.name}</b><small>{batchName(book.currentBatch(s.id), book.today)}</small></span>
             <span style={{ textAlign: 'right' }}><b className="big" style={{ fontSize: 24, fontWeight: 850 }}>{rupees(l.balance || l.received || l.total)}</b>
               <small>{status(s.id, l)}</small>{l.balance > 0 && l.opening > 0 && <small>{rupees(l.opening)} from earlier</small>}</span>
             {l.balance > 0 && live && <span className="row flat">

@@ -1,13 +1,14 @@
 import { MonthNav } from '../components/MonthNav'
 import { ScreenShell } from '../components/Shell'
-import { clock, dayList, plural, shortDate } from '../format'
-import { DAY_SHORT, monthName, monthOf, removeHoliday, WEEK } from '../rules'
+import { batchName, clock, listDays, plural, shortDate } from '../format'
+import { DAY_SHORT, daysOn, lastDay, monthName, monthOf, nextSchedule, removeHoliday, WEEK } from '../rules'
 import { useApp } from '../state/context'
 
 export function Batches() {
   const { book, view, setView, act, show } = useApp()
   const month = view.planMonth
   const { batches, holidays } = book.data
+  const on = month === book.currentMonth ? book.today : lastDay(month)
   const full = batches.filter(book.isFull).length
   const count = book.settings.classCount
   const off = holidays.filter((h) => monthOf(h.date) === month).sort((a, b) => (a.date < b.date ? -1 : 1))
@@ -22,13 +23,17 @@ export function Batches() {
         <div className="two">
           {batches.map((b) => {
             const n = book.size(b.id)
+            const days = daysOn(b, on)
+            const next = nextSchedule(b, on)
             const held = book.heldDates(b, month).length
             return (
               <div className="card" key={b.id}>
                 <div className="row"><div className="sp"><div className="big time">{clock(b.time)}</div>{b.level}</div>
-                  <div className="days" role="img" aria-label={dayList(b)}>{WEEK.map((d) => <span key={d} className={b.days.includes(d) ? 'y' : ''}>{DAY_SHORT[d][0]}</span>)}</div></div>
+                  <div className="days" role="img" aria-label={listDays(days)}>{WEEK.map((d) => <span key={d} className={days.includes(d) ? 'y' : ''}>{DAY_SHORT[d][0]}</span>)}</div></div>
                 <div className="seat"><i className={n >= b.seats ? 'full' : ''} style={{ width: `${Math.min(100, (100 * n) / b.seats)}%` }} /></div>
                 <p style={{ marginTop: 6 }}>{n >= b.seats ? `Full, ${n} of ${b.seats} seats` : `${n} of ${b.seats} seats taken`}. <span className="mut">{plural(held, 'class')} {month === book.currentMonth ? 'this' : 'in'} {monthName(month)}{held < count ? `, ${count - held} owed as compensation` : held > count ? `, the last ${held - count} free` : ''}.</span></p>
+                {next && <p className="mut">{listDays(next.days)} from {shortDate(next.from)}.</p>}
+                <p style={{ marginTop: 8 }}><button aria-label={`Edit ${batchName(b, on)}`} onClick={() => show({ type: 'editBatch', batchId: b.id })}>Edit</button></p>
               </div>
             )
           })}

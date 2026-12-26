@@ -20,8 +20,10 @@ export interface Settings {
   creditExpiryMonths: number | null
 }
 export interface Student { id: string; name: string; phone: string; joinDate: ISODate }
-/** days: 0 = Sunday … 6 = Saturday, two or more. time: 24h HH:MM. */
-export interface Batch { id: string; level: Level; days: number[]; time: string; seats: number }
+/** The weekdays a batch meets from a date on. days: 0 = Sunday … 6 = Saturday, two or more. */
+export interface Schedule { from: ISODate; days: number[] }
+/** schedules: in date order; each runs until the next one starts. Read them with daysOn. time: 24h HH:MM. */
+export interface Batch { id: string; level: Level; schedules: Schedule[]; time: string; seats: number }
 /** endDate is the last day in the batch. An ended last enrolment means the student has left. */
 export interface Enrolment { id: string; studentId: string; batchId: string; startDate: ISODate; endDate: ISODate | null }
 export interface Holiday { date: ISODate; name: string }

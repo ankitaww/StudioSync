@@ -228,7 +228,7 @@ describe('make-up options', () => {
 
 describe('unmarked classes', () => {
   it('ignores days before a new batch had students', () => {
-    const data = addBatch(seed(), { id: 'b9', level: 'Beginners', days: [1, 3], time: '07:00', seats: 5 })
+    const data = addBatch(seed(), { id: 'b9', level: 'Beginners', schedules: [{ from: '2000-01-01', days: [1, 3] }], time: '07:00', seats: 5 })
     expect(at(data).unmarkedClasses()).toEqual([])
     expect(at(seed(), '2027-01-19').unmarkedClasses().map((x) => x.batch.id)).toEqual(['b1', 'b2'])
   })

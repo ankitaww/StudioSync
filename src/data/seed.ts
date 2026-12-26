@@ -1,4 +1,4 @@
-import { createBook, daysIn, sessionId, settle, type Level, type StudioData } from '../rules'
+import { createBook, daysIn, FROM_THE_START, sessionId, settle, type Level, type StudioData } from '../rules'
 import { emptyData } from './empty'
 
 /** The prototype's made-up students, as they stand on this date. */
@@ -27,7 +27,7 @@ export function seed(): StudioData {
   data.holidays = [{ date: '2027-01-14', name: 'Festival break' }, { date: '2027-01-26', name: 'Republic Day' }]
   BATCHES.forEach(([level, days, time, seats, names], i) => {
     const batchId = `b${i + 1}`
-    data.batches.push({ id: batchId, level, days, time, seats })
+    data.batches.push({ id: batchId, level, schedules: [{ from: FROM_THE_START, days }], time, seats })
     for (const name of names.split(',')) {
       const n = data.students.length + 1
       const id = `s${n}`

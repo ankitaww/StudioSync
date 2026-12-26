@@ -1,0 +1,56 @@
+import { useState } from 'react'
+import { ScreenShell } from '../components/Shell'
+import { monthTitle, rupees } from '../format'
+import { changeRules, type JoinRule } from '../rules'
+import { useApp } from '../state/context'
+
+/** Saves when the field is left or Enter is pressed. A blank or part-rupee entry goes back to what it was. */
+function RupeeField({ label, value, onSave }: { label: string; value: number; onSave: (n: number) => void }) {
+  const [text, setText] = useState(String(value))
+  const save = () => {
+    const n = Number(text)
+    if (text.trim() === '' || !Number.isSafeInteger(n) || n < 0) setText(String(value))
+    else if (n !== value) onSave(n)
+  }
+  return <label>{label}<input type="number" min="0" step="1" inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') save() }} /></label>
+}
+
+export function Rules() {
+  const { book, act } = useApp()
+  const r = book.settings
+  const n = r.classCount
+  const left = Math.min(6, n)
+  const joins: [JoinRule, number, string][] = [
+    ['part', Math.round((r.termFee * left) / n), `Only for the ${left} classes left, then the full fee from the 1st.`],
+    ['full', r.termFee, `The full fee. The ${n - left} classes they can't get this month become compensation classes.`],
+  ]
+  const facts = [
+    ['A student misses a class', `It still counts towards the ${n} and gives one compensation class. No refund.`],
+    ['The institute cancels, or there’s a holiday', `If the batch falls short of ${n}, the gap becomes compensation classes.`],
+    [`A month has more than ${n} classes`, `Classes after the ${n}th are free. Missing one gives nothing back.`],
+    ['A student visits another batch', 'It uses a compensation class if they have one. If not, it is logged as an extra.'],
+    ['A student switches batch', 'Their count, compensation and fees move with them.'],
+    ['A new month starts', 'Unpaid balances and unused compensation classes carry over.'],
+  ]
+  return (
+    <ScreenShell hero={<><h1>{rupees(r.termFee)} for {n} classes</h1><p className="sub">Change a rule and every bill from {monthTitle(book.currentMonth)} on updates. Earlier bills stay as they were.</p></>}>
+      <div className="cols">
+        <section className="stk"><h2 style={{ margin: 0 }}>Fees</h2>
+          <RupeeField key={`fee${r.termFee}`} label="Term fee (₹)" value={r.termFee} onSave={(v) => act('Rule updated', (d, today) => changeRules(d, today, { termFee: v }))} />
+          <RupeeField key={`extra${r.extraClassCharge}`} label="Charge per extra class (₹)" value={r.extraClassCharge} onSave={(v) => act('Rule updated', (d, today) => changeRules(d, today, { extraClassCharge: v }))} />
+          <fieldset><legend>Someone joins mid-month with {left} classes left. They pay:</legend>
+            {joins.map(([key, amount, text]) => (
+              <label className="pick" key={key}>
+                <input type="radio" name="join" checked={r.joinRule === key} onChange={() => act('Rule updated', (d, today) => changeRules(d, today, { joinRule: key }))} />
+                <span><b>{rupees(amount)}</b>{text}</span>
+              </label>
+            ))}
+          </fieldset>
+        </section>
+        <section><h2>How the count works</h2>
+          {facts.map(([title, text]) => <div className="kid" key={title}><span className="n"><b>{title}</b><small style={{ fontSize: 15 }}>{text}</small></span></div>)}
+        </section>
+      </div>
+    </ScreenShell>
+  )
+}

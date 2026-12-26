@@ -1,0 +1,77 @@
+import { Modal } from '../components/Modal'
+import { batchName, clock, newId, plural, rupees, shortDate } from '../format'
+import { feeReminder } from '../messages'
+import { addDays, addVisit, DAY_SHORT, dayOfMonth, firstDay, markLeft, monthName, monthOf, switchBatch, weekday, type GapReason, type Month, type SlotStatus } from '../rules'
+import { useApp } from '../state/context'
+
+const STATUS: Record<SlotStatus, string> = { present: 'Came', absent: 'Missed', next: 'To come', unmarked: 'Not marked' }
+const GAP: Record<GapReason, string> = { holiday: 'Lost to a holiday', cancelled: 'Class cancelled', joined: 'Before joining' }
+
+export function StudentDialog({ id, month }: { id: string; month: Month }) {
+  const { book, act, show } = useApp()
+  const s = book.student(id)
+  const own = book.currentBatch(id)
+  const l = book.ledger(id, month)
+  const live = month === book.currentMonth
+  const left = book.leftOn(id)
+  const active = live && left === null
+  const options = active && l.credits.length ? book.makeUpOptions(id, Array.from({ length: 10 }, (_, i) => addDays(book.today, i))).slice(0, 4) : []
+  const phone = s.phone || 'no number'
+
+  return (
+    <Modal title={s.name} onClose={() => show(null)}>
+      <div className="stk">
+        <p>{batchName(own)}. Parent: {phone}.{s.joinDate > firstDay(month) && ` ${s.joinDate > book.today ? 'Joins' : 'Joined'} ${shortDate(s.joinDate)}.`}{left && ` Left ${shortDate(left)}.`}</p>
+        {l.entitlement > 0 && <div className="term">{Array.from({ length: l.entitlement }, (_, i) => {
+          const slot = l.slots[i]
+          if (slot) return <div key={i} className={slot.status}><b>{dayOfMonth(slot.date)}</b>{DAY_SHORT[weekday(slot.date)]}<br />{STATUS[slot.status]}</div>
+          const gap = l.gaps[i - (l.entitlement - l.gaps.length)]
+          return gap ? <div key={i} className="owed"><b>+1</b>{GAP[gap]}</div> : <div key={i} className="owed"><b>–</b>After leaving</div>
+        })}</div>}
+        <p><b>{l.done} of {l.entitlement} classes done.</b> {l.credits.length ? `${plural(l.credits.length, 'compensation class')} to use.` : 'Nothing to make up.'}</p>
+        {l.visits.map((v) => <p key={v.sessionId}>{v.creditKey ? 'Compensation' : 'Extra class'}: {shortDate(v.date)}, {clock(v.batch.time)}{v.marked ? '' : ' (booked)'}</p>)}
+        {options.length > 0 ? (
+          <div><h3 style={{ marginBottom: 8 }}>Make up a class</h3>
+            {options.map(({ batch, date }) => (
+              <div className="kid" key={batch.id + date}>
+                <span className="n"><b>{shortDate(date)}, {clock(batch.time)}</b><small>{plural(book.freeSeatsAt(batch, date), 'seat')} free</small></span>
+                <button aria-label={`Book ${shortDate(date)}, ${clock(batch.time)}`} onClick={() => act(`Booked for ${shortDate(date)}, ${clock(batch.time)}`, (d) => addVisit(d, batch.id, date, id))}>Book</button>
+              </div>
+            ))}
+          </div>
+        ) : active && l.credits.length > 0 && <p className="mut">No other {own.level} batch has a free seat in the next 10 days.</p>}
+        <div><h3 style={{ marginBottom: 8 }}>{monthName(month)} fee</h3>
+          <div className="row">
+            <span className="sp">{rupees(l.total - l.balance)} of {rupees(l.total)} paid
+              {l.opening !== 0 && <small className="mut" style={{ display: 'block' }}>{l.opening > 0 ? `Includes ${rupees(l.opening)} from earlier months` : `${rupees(-l.opening)} was already paid ahead`}</small>}
+              {l.ahead > 0 && <small className="mut" style={{ display: 'block' }}>{rupees(l.ahead)} paid ahead for next month</small>}
+            </span>
+            {l.balance === 0 ? <span className="tag">Paid</span> : live ? <>
+              <button onClick={() => show({ type: 'message', title: 'Fee reminder', text: feeReminder(s, l) })}>Remind</button>
+              <button className="main" onClick={() => show({ type: 'pay', id })}>Record {rupees(l.balance)}</button>
+            </> : <span className="red">{rupees(l.balance)} due</span>}
+          </div>
+        </div>
+        {active && <label>{s.joinDate > book.today ? 'Batch' : 'Batch, from the next day'}
+          <select value={own.id} onChange={(e) => {
+            const to = e.target.value
+            const from = s.joinDate > book.today ? s.joinDate : addDays(book.today, 1)
+            act(`Moves to ${batchName(book.batch(to))} from ${shortDate(from)}`, (d, today) => switchBatch(d, today, id, to, newId()))
+          }}>
+            {book.data.batches.map((b) => {
+              const full = b.id !== own.id && book.isFull(b)
+              return <option key={b.id} value={b.id} disabled={full}>{batchName(b)}{full ? ' (full)' : ''}</option>
+            })}
+          </select>
+        </label>}
+        {active && (s.joinDate > book.today
+          ? <p><button onClick={() => { if (act(`${s.name} removed`, (d, today) => markLeft(d, today, id))) show(null) }}>Remove student</button></p>
+          : <div><button onClick={() => act(`${s.name} has left. Today was the last day`, (d, today) => markLeft(d, today, id))}>Student has left</button>
+            <p className="mut" style={{ marginTop: 8, fontSize: 14 }}>Today becomes the last day. Billing stops from next month and any balance stays due.</p></div>)}
+        {live && left !== null && monthOf(left) === month && <p><button onClick={() => act(`${s.name} is back in the batch`, (d) => ({
+          ...d, enrolments: d.enrolments.map((e) => (e.studentId === id && e.endDate === left ? { ...e, endDate: null } : e)),
+        }))}>Bring back</button></p>}
+      </div>
+    </Modal>
+  )
+}

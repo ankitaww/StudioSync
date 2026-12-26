@@ -1,0 +1,297 @@
+import { addMonths, daysIn, firstDay, lastDay, maxOf, monthOf, monthRange, weekday } from './dates'
+import type { Attendance, Batch, Enrolment, ISODate, Month, Session, Student, StudioData, Term } from './types'
+
+export type SlotStatus = 'present' | 'absent' | 'unmarked' | 'next'
+/** One held class of the student's own batch. */
+export interface Slot { date: ISODate; batch: Batch; status: SlotStatus; free: boolean }
+export type GapReason = 'holiday' | 'cancelled' | 'joined'
+export interface Visit { sessionId: string; date: ISODate; batch: Batch; marked: boolean; creditKey: string | null }
+/** `from` is the first day the credit can be used. */
+export interface Credit { key: string; from: ISODate }
+
+export interface Ledger {
+  month: Month
+  /** Classes the fee covers this month. */
+  entitlement: number
+  slots: Slot[]
+  /** Paid-for classes that can't happen this month, each one a credit. */
+  gaps: GapReason[]
+  /** Marked classes within the entitlement, present or absent. */
+  done: number
+  visits: Visit[]
+  /** Unused, unexpired credits, oldest first. */
+  credits: Credit[]
+  /** Classes missed in a row, up to the latest one marked. */
+  missedInARow: number
+  /** Carried in from earlier months: positive is owed, negative was paid ahead. */
+  opening: number
+  /** This month's own charge, extras included. */
+  charge: number
+  /** What there was to pay this month: carried in plus charged, never below 0. */
+  total: number
+  received: number
+  balance: number
+  /** Paid beyond the total; goes to the next month. */
+  ahead: number
+}
+
+interface MonthPlan { month: Month; term: Term; entitlement: number; slots: Slot[]; gaps: GapReason[] }
+
+export const sessionId = (batchId: string, date: ISODate) => `${batchId}|${date}`
+export const splitSessionId = (id: string) => {
+  const at = id.lastIndexOf('|')
+  return { batchId: id.slice(0, at), date: id.slice(at + 1) }
+}
+
+const group = <T,>(rows: T[], key: (row: T) => string) => {
+  const map = new Map<string, T[]>()
+  for (const row of rows) {
+    const list = map.get(key(row))
+    if (list) list.push(row)
+    else map.set(key(row), [row])
+  }
+  return map
+}
+
+/**
+ * Everything the app shows, worked out from the stored records. Build a new one whenever
+ * the data or the date changes; results are remembered inside it.
+ */
+export function createBook(data: StudioData, today: ISODate) {
+  const { settings } = data
+  const currentMonth = monthOf(today)
+  const students = new Map(data.students.map((s) => [s.id, s]))
+  const batches = new Map(data.batches.map((b) => [b.id, b]))
+  const holidays = new Map(data.holidays.map((h) => [h.date, h.name]))
+  const sessions = new Map(data.sessions.map((s) => [s.id, s]))
+  const terms = new Map(data.terms.map((t) => [`${t.studentId}|${t.billingMonth}`, t]))
+  const enrolments = group(data.enrolments, (e) => e.studentId)
+  for (const list of enrolments.values()) list.sort((a, b) => (a.startDate < b.startDate ? -1 : 1))
+  const bySession = group(data.attendance, (a) => a.sessionId)
+  const visitRows = group(data.attendance.filter((a) => a.kind === 'visit'), (a) => a.studentId)
+  const payments = group(data.payments, (p) => p.studentId)
+
+  const need = <T,>(value: T | undefined, what: string): T => {
+    if (value === undefined) throw new Error(`Missing ${what}`)
+    return value
+  }
+  const student = (id: string): Student => need(students.get(id), `student ${id}`)
+  const batch = (id: string): Batch => need(batches.get(id), `batch ${id}`)
+
+  // --- Timetable ---------------------------------------------------------------------
+  const session = (batchId: string, date: ISODate): Session =>
+    sessions.get(sessionId(batchId, date)) ?? { id: sessionId(batchId, date), batchId, date, status: 'scheduled', marked: false }
+  const isHeld = (batchId: string, date: ISODate) => !holidays.has(date) && session(batchId, date).status !== 'cancelled'
+  /** Batches timetabled on a date, earliest first, whether or not the class is held. */
+  const batchesOn = (date: ISODate) =>
+    data.batches.filter((b) => b.days.includes(weekday(date))).sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0))
+  const scheduledDates = (b: Batch, month: Month) => daysIn(month).filter((d) => b.days.includes(weekday(d)))
+  const heldDates = (b: Batch, month: Month) => scheduledDates(b, month).filter((d) => isHeld(b.id, d))
+
+  // --- Who is where ------------------------------------------------------------------
+  const enrolmentsOf = (id: string): Enrolment[] => need(enrolments.get(id), `enrolment for ${id}`)
+  const lastEnrolment = (id: string) => need(enrolmentsOf(id).at(-1), `enrolment for ${id}`)
+  /** Last day at the institute, or null while still attending. */
+  const leftOn = (id: string) => lastEnrolment(id).endDate
+  const currentBatch = (id: string) => batch(lastEnrolment(id).batchId)
+  const batchOnDate = (id: string, date: ISODate) => {
+    const list = enrolmentsOf(id)
+    return batch((list.findLast((e) => e.startDate <= date) ?? need(list[0], 'enrolment')).batchId)
+  }
+  const attends = (s: Student, date: ISODate) => {
+    const left = leftOn(s.id)
+    return s.joinDate <= date && (left === null || date <= left)
+  }
+  const roster = (batchId: string, date: ISODate) => data.students.filter((s) => attends(s, date) && batchOnDate(s.id, date).id === batchId)
+  /** Seats taken, counting anyone already due to start or switch in. */
+  const size = (batchId: string) => data.students.filter((s) => leftOn(s.id) === null && lastEnrolment(s.id).batchId === batchId).length
+  const isFull = (b: Batch) => size(b.id) >= b.seats
+  const openSeats = () => data.batches.reduce((sum, b) => sum + Math.max(0, b.seats - size(b.id)), 0)
+  const rowsFor = (batchId: string, date: ISODate): Attendance[] => bySession.get(sessionId(batchId, date)) ?? []
+  const visitorsAt = (batchId: string, date: ISODate) => rowsFor(batchId, date).filter((a) => a.kind === 'visit').map((a) => student(a.studentId))
+  const isAbsent = (batchId: string, date: ISODate, studentId: string) =>
+    rowsFor(batchId, date).some((a) => a.studentId === studentId && a.kind === 'regular' && a.status === 'absent')
+  const freeSeatsAt = (b: Batch, date: ISODate) => b.seats - roster(b.id, date).length - visitorsAt(b.id, date).length
+
+  // --- One month of one student ------------------------------------------------------
+  const isBilled = (s: Student, month: Month) => {
+    const left = leftOn(s.id)
+    return month >= settings.billingStartMonth && month >= monthOf(s.joinDate) && (left === null || month <= monthOf(left))
+  }
+  /** The stored term, or what the current rules would give. */
+  const termFor = (s: Student, month: Month): Term =>
+    terms.get(`${s.id}|${month}`) ?? {
+      studentId: s.id, billingMonth: month, fee: settings.termFee, classCount: settings.classCount,
+      extraClassCharge: settings.extraClassCharge, joinRule: settings.joinRule,
+    }
+
+  function plan(s: Student, month: Month): MonthPlan {
+    const term = termFor(s, month)
+    const start = maxOf(firstDay(month), s.joinDate)
+    const left = leftOn(s.id)
+    const dates = daysIn(month).filter((d) => d >= start)
+    const midMonth = s.joinDate > firstDay(month)
+    // Counted on the timetable, before holidays, so a holiday is made up and not discounted.
+    const firstBatch = batchOnDate(s.id, start)
+    const scheduled = dates.filter((d) => firstBatch.days.includes(weekday(d))).length
+    const entitlement = midMonth && term.joinRule === 'part' ? Math.min(term.classCount, scheduled) : term.classCount
+
+    let onHoliday = 0
+    let cancelled = 0
+    const all: Slot[] = []
+    for (const date of dates) {
+      const b = batchOnDate(s.id, date)
+      if (!b.days.includes(weekday(date))) continue
+      if (holidays.has(date)) { onHoliday++; continue }
+      const ses = session(b.id, date)
+      if (ses.status === 'cancelled') { cancelled++; continue }
+      const status = ses.marked ? (isAbsent(b.id, date, s.id) ? 'absent' : 'present') : date < today ? 'unmarked' : 'next'
+      all.push({ date, batch: b, status, free: all.length >= entitlement })
+    }
+    // Measured as if they stayed, so leaving mid-month doesn't turn unused classes into credits.
+    const gaps = Array.from({ length: Math.max(0, entitlement - all.length) }, (_, i): GapReason =>
+      i < onHoliday ? 'holiday' : i < onHoliday + cancelled ? 'cancelled' : 'joined')
+    return { month, term, entitlement, slots: left === null ? all : all.filter((x) => x.date <= left), gaps }
+  }
+
+  // --- Credits -----------------------------------------------------------------------
+  const expired = (credit: Credit, on: Month) => settings.creditExpiryMonths !== null && on > addMonths(monthOf(credit.from), settings.creditExpiryMonths)
+
+  function buildHistory(id: string) {
+    const s = student(id)
+    // A visit to a class that isn't held uses nothing.
+    const visits = (visitRows.get(id) ?? [])
+      .map((row) => ({ sessionId: row.sessionId, ...splitSessionId(row.sessionId) }))
+      .filter((v) => v.date >= firstDay(settings.billingStartMonth) && isHeld(v.batchId, v.date))
+      .map((v): Visit => ({ sessionId: v.sessionId, date: v.date, batch: batch(v.batchId), marked: session(v.batchId, v.date).marked, creditKey: null }))
+      .sort((a, b) => (a.date + a.batch.time < b.date + b.batch.time ? -1 : 1))
+    const through = visits.reduce((m, v) => maxOf(m, monthOf(v.date)), currentMonth)
+    const from = maxOf(settings.billingStartMonth, monthOf(s.joinDate))
+    const plans = monthRange(from, through).filter((m) => isBilled(s, m)).map((m) => plan(s, m))
+    const credits = plans.flatMap((p): Credit[] => [
+      ...p.gaps.map((_, i) => ({ key: `gap|${p.month}|${i + 1}`, from: firstDay(p.month) })),
+      ...p.slots.filter((x) => x.status === 'absent' && !x.free).map((x) => ({ key: `absence|${sessionId(x.batch.id, x.date)}`, from: x.date })),
+    ])
+    // Each visit takes the oldest credit already earned by that day.
+    const free = [...credits]
+    for (const v of visits) {
+      const at = free.findIndex((c) => c.from <= v.date && !expired(c, monthOf(v.date)))
+      if (at >= 0) v.creditKey = free.splice(at, 1)[0]!.key
+    }
+    return { plans, visits, credits }
+  }
+  const histories = new Map<string, ReturnType<typeof buildHistory>>()
+  const history = (id: string) => {
+    const known = histories.get(id) ?? buildHistory(id)
+    histories.set(id, known)
+    return known
+  }
+
+  const chargeOf = (p: MonthPlan, visits: Visit[]) =>
+    Math.round((p.term.fee * p.entitlement) / p.term.classCount) +
+    visits.filter((v) => monthOf(v.date) === p.month && v.creditKey === null).length * p.term.extraClassCharge
+
+  // --- The ledger --------------------------------------------------------------------
+  const ledgers = new Map<string, Ledger>()
+  /**
+   * A student's position in one month. The current month is live. A past month is as it stood
+   * at its end. A later month is only useful for its classes.
+   */
+  function ledger(id: string, month: Month = currentMonth): Ledger {
+    const key = `${id}|${month}`
+    const known = ledgers.get(key)
+    if (known) return known
+    const s = student(id)
+    const h = history(id)
+    const live = month >= currentMonth
+    const own = h.plans.find((p) => p.month === month) ?? (isBilled(s, month) ? plan(s, month) : undefined)
+    const visits = h.visits.filter((v) => live || monthOf(v.date) <= month)
+    const used = new Set(visits.map((v) => v.creditKey))
+    const credits = h.credits.filter((c) => monthOf(c.from) <= month && !used.has(c.key) && !expired(c, month))
+
+    const paid = payments.get(id) ?? []
+    const sum = (rows: typeof paid) => rows.reduce((a, p) => a + p.amount, 0)
+    const opening = h.plans.filter((p) => p.month < month).reduce((a, p) => a + chargeOf(p, h.visits), 0) - sum(paid.filter((p) => monthOf(p.paidOn) < month))
+    const received = sum(paid.filter((p) => (live ? monthOf(p.paidOn) >= month : monthOf(p.paidOn) === month)))
+    const charge = own ? chargeOf(own, h.visits) : 0
+    const total = Math.max(0, opening + charge)
+    const closing = opening + charge - received
+
+    const marks = h.plans.filter((p) => p.month <= month).flatMap((p) => p.slots).filter((x) => x.status === 'absent' || x.status === 'present')
+    const lastPresent = marks.findLastIndex((x) => x.status === 'present')
+    const slots = own?.slots ?? []
+    const result: Ledger = {
+      month, entitlement: own?.entitlement ?? 0, slots, gaps: own?.gaps ?? [],
+      done: slots.filter((x) => !x.free && (x.status === 'absent' || x.status === 'present')).length,
+      visits: visits.filter((v) => (live ? monthOf(v.date) >= month : monthOf(v.date) === month)),
+      credits, missedInARow: marks.length - 1 - lastPresent,
+      opening, charge, total, received, balance: Math.max(0, closing), ahead: Math.max(0, -closing),
+    }
+    ledgers.set(key, result)
+    return result
+  }
+
+  // --- Lists and totals --------------------------------------------------------------
+  const hasLeft = (id: string, month: Month = currentMonth) => {
+    const left = leftOn(id)
+    return left !== null && left <= (month >= currentMonth ? today : lastDay(month))
+  }
+  /** Everyone at the institute in a month. The current month includes those due to start later. */
+  const studentsIn = (month: Month) => data.students.filter((s) => {
+    const left = leftOn(s.id)
+    return (month >= currentMonth || s.joinDate <= lastDay(month)) && (left === null || left >= firstDay(month))
+  })
+  /** Everyone with a bill, a carried balance or a payment in a month. */
+  const billedIn = (month: Month) => data.students.filter((s) => {
+    if (isBilled(s, month)) return true
+    const l = ledger(s.id, month)
+    return l.total > 0 || l.received > 0
+  })
+  function feeTotals(month: Month) {
+    const list = billedIn(month)
+    const ledgersIn = list.map((s) => ledger(s.id, month))
+    const ids = new Set(list.map((s) => s.id))
+    const mode = (m: 'UPI' | 'Cash') => data.payments
+      .filter((p) => ids.has(p.studentId) && p.mode === m && (month >= currentMonth ? monthOf(p.paidOn) >= month : monthOf(p.paidOn) === month))
+      .reduce((a, p) => a + p.amount, 0)
+    const add = (f: (l: Ledger) => number) => ledgersIn.reduce((a, l) => a + f(l), 0)
+    return { total: add((l) => l.total), due: add((l) => l.balance), ahead: add((l) => l.ahead), upi: mode('UPI'), cash: mode('Cash') }
+  }
+  /** Past classes with students in them that nobody has marked, oldest first. */
+  const unmarkedClasses = () => monthRange(settings.billingStartMonth, currentMonth).flatMap(daysIn).filter((d) => d < today)
+    .flatMap((date) => batchesOn(date).filter((b) => isHeld(b.id, date) && !session(b.id, date).marked && roster(b.id, date).length > 0).map((b) => ({ batch: b, date })))
+  /** Same-level classes in the next `days` days where this student could use a credit. */
+  function makeUpOptions(id: string, dates: ISODate[]) {
+    const own = currentBatch(id)
+    const { credits } = ledger(id)
+    return dates.filter((d) => credits.some((c) => c.from <= d && !expired(c, monthOf(d)))).flatMap((date) => batchesOn(date)
+      .filter((b) => b.level === own.level && b.id !== own.id && isHeld(b.id, date) && !session(b.id, date).marked && freeSeatsAt(b, date) > 0
+        && !visitorsAt(b.id, date).some((v) => v.id === id) && !roster(b.id, date).some((v) => v.id === id))
+      .map((b) => ({ batch: b, date })))
+  }
+  const nextBill = () => {
+    const month = addMonths(currentMonth, 1)
+    const count = data.students.filter((s) => leftOn(s.id) === null && s.joinDate <= firstDay(month)).length
+    return { date: firstDay(month), count, amount: count * settings.termFee }
+  }
+
+  return {
+    data, today, currentMonth, settings, student, batch, holidays, session, isHeld, batchesOn, scheduledDates, heldDates,
+    leftOn, hasLeft, currentBatch, attends, roster, size, isFull, openSeats, visitorsAt, isAbsent, freeSeatsAt, isBilled, termFor,
+    ledger, allVisits: (id: string) => history(id).visits, studentsIn, billedIn, feeTotals, unmarkedClasses, makeUpOptions, nextBill,
+  }
+}
+export type Book = ReturnType<typeof createBook>
+
+/** What a new student would pay, before they are saved. */
+export function quote(data: StudioData, today: ISODate, joinDate: ISODate, batchId: string) {
+  const id = 'quote'
+  const month = monthOf(joinDate)
+  const book = createBook({
+    ...data,
+    students: [...data.students, { id, name: '', phone: '', joinDate }],
+    enrolments: [...data.enrolments, { id, studentId: id, batchId, startDate: joinDate, endDate: null }],
+  }, today)
+  const { charge, entitlement, gaps } = book.ledger(id, month)
+  return { month, charge, entitlement, gaps: gaps.length }
+}

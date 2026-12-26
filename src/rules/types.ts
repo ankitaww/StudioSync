@@ -1,0 +1,53 @@
+/** A calendar date with no time or zone: YYYY-MM-DD. */
+export type ISODate = string
+/** A calendar month: YYYY-MM. */
+export type Month = string
+export type Level = 'Beginners' | 'Intermediate' | 'Advanced'
+export type PaymentMode = 'UPI' | 'Cash'
+/** What a mid-month joiner pays: only the classes left, or the whole fee. */
+export type JoinRule = 'part' | 'full'
+
+export interface Settings {
+  /** Whole rupees. */
+  termFee: number
+  classCount: number
+  /** Whole rupees. */
+  extraClassCharge: number
+  joinRule: JoinRule
+  /** Nothing before this month is billed or counted. */
+  billingStartMonth: Month
+  /** Months a credit stays usable after the month it was earned. null = never expires. */
+  creditExpiryMonths: number | null
+}
+export interface Student { id: string; name: string; phone: string; joinDate: ISODate }
+/** days: 0 = Sunday … 6 = Saturday, two or more. time: 24h HH:MM. */
+export interface Batch { id: string; level: Level; days: number[]; time: string; seats: number }
+/** endDate is the last day in the batch. An ended last enrolment means the student has left. */
+export interface Enrolment { id: string; studentId: string; batchId: string; startDate: ISODate; endDate: ISODate | null }
+export interface Holiday { date: ISODate; name: string }
+/** Only stored once something happens to a class; the timetable itself is generated. */
+export interface Session { id: string; batchId: string; date: ISODate; status: 'scheduled' | 'cancelled'; marked: boolean }
+/** The rules a student was billed under in one month, so later rule changes leave it alone. */
+export interface Term { studentId: string; billingMonth: Month; fee: number; classCount: number; extraClassCharge: number; joinRule: JoinRule }
+/** amount: whole rupees. */
+export interface Payment { id: string; studentId: string; amount: number; mode: PaymentMode; paidOn: ISODate }
+export interface Attendance {
+  sessionId: string
+  studentId: string
+  kind: 'regular' | 'visit'
+  status: 'present' | 'absent'
+  /** The credit a visit uses. null on a visit means an extra class. */
+  creditKey: string | null
+}
+
+export interface StudioData {
+  settings: Settings
+  students: Student[]
+  batches: Batch[]
+  enrolments: Enrolment[]
+  holidays: Holiday[]
+  sessions: Session[]
+  terms: Term[]
+  payments: Payment[]
+  attendance: Attendance[]
+}

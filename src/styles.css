@@ -64,3 +64,5 @@ button.kid:disabled{opacity:1}
 .narrow{max-width:626px}.void{text-decoration:line-through}
 .btn{display:inline-grid;place-items:center;min-height:44px;padding:8px 16px;border:2px solid var(--ink);color:inherit;font-weight:650;text-decoration:none}
 @media(min-width:700px){.tools{grid-template-columns:2fr 1.5fr auto auto}}
+.why{flex:1 1 100%;font-size:14px}.kid small.red{color:var(--redt)}p.red:empty{display:none}
+dialog>[role=status]{position:sticky;z-index:9;bottom:0}dialog .toast{position:static;max-width:none;margin:16px 0 0}

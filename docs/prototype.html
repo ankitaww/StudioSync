@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Studio Sync</title>
+<meta name="claude:search" content="Studio Sync, a clickable prototype of a fee, attendance and schedule tracker for a small classical dance institute. Staff mark absentees by batch, follow each student's 8-class term, book compensation classes, record fee payments and draft reminder messages. Bold, angular red, black and white look. Also: class register, batch manager, fee tracker.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141112);--ink:light-dark(#16110f,#f6f1f0);--mut:light-dark(#645b59,#b3a8a6);--line:light-dark(#d9d3d2,#3b3435);--soft:light-dark(#f3efee,#221d1e);--red:light-dark(#c40f2c,#a80d26);--redt:light-dark(#b50d27,#ff8a98)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;padding-bottom:76px}
+.band{padding:24px max(5vw,16px)}.in{max-width:1100px;margin:auto}
+h1,h2,h3,p{margin:0}h1,h2,h3,.big{font-stretch:78%;font-weight:850;line-height:1.05;text-wrap:balance}
+h1{font-size:clamp(36px,7vw,52px)}h2{font-size:26px}h3{font-size:21px}
+button,input,select{font:inherit;color:inherit;border-radius:0}
+button{min-height:44px;padding:8px 16px;border:2px solid var(--ink);background:none;font-weight:650;cursor:pointer}
+button.main{background:var(--ink);color:var(--bg)}button:disabled{opacity:.4;cursor:default}
+input,select{width:100%;min-height:46px;padding:8px 12px;border:2px solid var(--ink);background:var(--bg);font-size:16px}
+input[type=checkbox],input[type=radio]{width:20px;height:20px;min-height:0;accent-color:var(--red);flex:none}
+label{display:grid;gap:5px;font-weight:600}
+:focus-visible{outline:3px solid var(--redt);outline-offset:2px}
+.mut{color:var(--mut)}.red{color:var(--redt);font-weight:700}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.sp{flex:1}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--red);color:#fff}header :focus-visible{outline-color:#fff}
+.top{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:22px}
+.top b{font-stretch:78%;font-weight:850;font-size:20px}
+nav{position:fixed;inset:auto 0 0;z-index:5;display:flex;background:var(--ink)}
+nav a{flex:1;color:var(--bg);text-align:center;text-decoration:none;font-weight:650;font-size:14px;padding:20px 2px 18px;border-top:4px solid transparent}
+nav a[aria-current]{background:var(--bg);color:var(--ink);border-color:var(--redt)}
+.sub{margin-top:8px;max-width:62ch}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:20px;gap:3px}
+.week button{border:0;background:#0003;color:#fff;padding:8px 0;line-height:1.15;font-size:14px;font-weight:500}
+.week b{display:block;font-size:24px;font-stretch:78%;font-weight:850}.week .on{background:#fff;color:#16110f}
+.week small{display:block;font-size:13px;min-height:16px}
+header .ghost{border-color:#fff;color:#fff}
+.bar{height:16px;background:#0004;margin-top:18px}.bar i{display:block;height:100%;background:#fff}
+@media(min-width:900px){body{padding-bottom:0}nav{position:static;background:none;gap:4px}nav a{color:#fff;font-size:16px;padding:9px 16px;border:0}nav a[aria-current]{background:#fff;color:#16110f}}
+</style>
+<header class="band"><div class="in"><div class="top"><b>Studio Sync</b><nav id="nav" aria-label="Screens"></nav></div><div id="hero"></div></div></header>
+<style>
+main section{margin-bottom:36px}main h2{margin-bottom:12px}
+.card{border-top:4px solid var(--ink);padding:16px 0 20px}
+.time{font-size:clamp(27px,5vw,34px);white-space:nowrap}
+.kid{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);padding:10px 0;min-height:56px;font-weight:400}
+.kid b{font-weight:650}.kid .n{flex:1}.kid small{display:block;font-size:14px;color:var(--mut)}
+.tag{padding:5px 12px;font-weight:700;font-size:15px;background:var(--soft);white-space:nowrap}
+.kid[aria-pressed=true] .tag{background:var(--red);color:#fff}
+.taal{display:flex;gap:2px;width:104px;flex:none}.taal i{flex:1;height:22px;background:var(--line);transform:skewX(-14deg)}
+.taal i:nth-child(4),.taal i:nth-child(6){margin-right:4px}
+.taal .present{background:var(--ink)}.taal .absent{background:var(--red)}.taal .owed{background:none;border:1px dashed var(--mut)}
+.cols{display:grid;gap:0 40px}@media(min-width:900px){.cols{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px}}
+.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px}@media(min-width:700px){.tools{grid-template-columns:2fr 1.5fr auto}}
+.days{display:flex;gap:3px}.days span{width:34px;height:40px;display:grid;place-items:center;background:var(--soft);color:var(--mut);font-weight:650}.days .y{background:var(--ink);color:var(--bg)}@media(max-width:600px){.days{gap:2px}.days span{width:27px;height:36px}.taal{width:84px}}
+.seat{height:12px;background:var(--soft);margin-top:8px}.seat i{display:block;height:100%;background:var(--ink)}.seat .full{background:var(--red)}
+dialog{width:min(600px,100%);max-height:92dvh;margin:auto;border:0;border-top:10px solid var(--red);padding:20px;background:var(--bg);color:var(--ink);overflow:auto}
+@media(max-width:600px){dialog{margin:auto 0 0;max-width:100%}}
+dialog::backdrop{background:#000a}dialog form,.stk{display:grid;gap:16px}
+.term{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.term div{background:var(--soft);padding:9px;line-height:1.2;font-size:14px}.term b{display:block;font-size:24px;font-stretch:78%;font-weight:850}
+.term .present{background:var(--ink);color:var(--bg)}.term .absent{background:var(--red);color:#fff}.term .owed{background:none;outline:2px dashed var(--mut);outline-offset:-2px}
+.note{background:var(--soft);padding:14px;white-space:pre-wrap}
+.pick{display:flex;gap:10px;align-items:start;border:2px solid var(--line);padding:14px;font-weight:400}.pick:has(:checked){border-color:var(--ink)}.pick b{display:block}
+fieldset{border:0;padding:0;margin:0;display:grid;gap:8px}legend{font-weight:600;margin-bottom:5px}
+#toast{position:fixed;z-index:9;left:16px;right:16px;bottom:88px;max-width:480px;margin:auto;background:var(--ink);color:var(--bg);padding:10px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between}#toast[hidden]{display:none}#toast button{border-color:currentColor}
+footer{font-size:14px;color:var(--mut);border-top:1px solid var(--line)}
+</style>
+<main id="main" class="band"></main>
+<footer class="band"><div class="in row"><span class="sp">Sample students, fees and dates, set in January 2027. Your changes stay in this browser only.</span><button data-a="reset" id="reset">Reset sample</button></div></footer>
+<dialog id="dlg" aria-label="Details"></dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+{
+const $=i=>document.getElementById(i),esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],LONG=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],WK=[1,2,3,4,5,6,0];
+const D=s=>{const[y,m,d]=s.split('-');return new Date(y,m-1,d)},p2=n=>String(n).padStart(2,'0');
+const iso=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`,add=(s,n)=>{const d=D(s);d.setDate(d.getDate()+n);return iso(d)};
+const MON=Array.from({length:31},(_,i)=>'2027-01-'+p2(i+1)),dow=s=>D(s).getDay(),dn=s=>+s.slice(8),sh=s=>`${DN[dow(s)]} ${dn(s)} ${D(s).toLocaleDateString('en-GB',{month:'short'})}`;
+const rs=n=>'₹'+Math.round(n).toLocaleString('en-IN'),tm=t=>{const[h,m]=t.split(':');return`${h%12||12}:${m} ${h<12?'am':'pm'}`};
+const pl=(n,w)=>`${n} ${w}${n===1?'':/(s|ch)$/.test(w)?'es':'s'}`;
+
+function seed(){
+ const bs=[['Beginners',[1,3],'17:00',8,'Ananya R,Diya K,Ishita M,Saanvi P,Tara V,Nila S'],['Advanced',[1,3],'18:30',6,'Meera T,Lakshmi N,Arjun B,Gayatri D'],['Beginners',[2,4],'17:00',8,'Kavya J,Riya C,Aadhya L,Pranavi G,Vihaan S'],['Intermediate',[2,4],'18:30',8,'Sahana I,Keerthi A,Anjali W,Harini U'],['Beginners',[6,0],'09:00',8,'Myra F,Zoya H,Aarohi E,Navya O,Siya B,Ira D,Dhruv K,Trisha P'],['Intermediate',[6,0],'10:30',8,'Bhavana R,Charvi M,Eesha N,Varsha T,Rohini S']];
+ const s={v:2,today:'2027-01-18',r:{fee:3000,n:8,join:'part',extra:0},b:[],st:[],hol:{'2027-01-14':'Festival break','2027-01-26':'Republic Day'},off:{},m:{}};
+ const none=['Diya K','Keerthi A','Siya B'],half=['Vihaan S','Charvi M'],cash=['Tara V','Arjun B','Riya C','Ira D','Rohini S'];
+ bs.forEach(([level,days,time,cap,names],i)=>{const id='b'+(i+1);s.b.push({id,level,days,time,cap});
+  names.split(',').forEach(name=>{const k=s.st.length+1,j=name==='Nila S'?'2027-01-11':'2026-08-01';
+   s.st.push({id:'s'+k,name,phone:'555 01'+p2(k),join:j,enr:[{b:id,from:j}],paid:none.includes(name)?[]:[{amt:half.includes(name)?1500:name==='Nila S'?2250:3000,mode:half.includes(name)||cash.includes(name)?'Cash':'UPI',on:name==='Nila S'?'2027-01-11':'2027-01-0'+(k%6+1)}]})})});
+ const id=n=>s.st.find(x=>x.name===n).id,ab={'b1|06':['Ananya R'],'b1|11':['Diya K'],'b1|13':['Diya K','Tara V'],'b2|11':['Arjun B'],'b3|07':['Riya C'],'b3|12':['Aadhya L'],'b4|12':['Harini U'],'b5|09':['Zoya H'],'b5|16':['Siya B'],'b5|17':['Siya B'],'b6|10':['Varsha T']},g={'b3|12':['Ananya R'],'b4|07':['Meera T'],'b1|18':['Riya C']};
+ for(const d of MON)for(const b of s.b)if(d<=s.today&&b.days.includes(dow(d))&&!s.hol[d]){const k=b.id+'|'+d.slice(8);s.m[b.id+'|'+d]={saved:d<s.today,absent:(ab[k]||[]).map(id),guests:(g[k]||[]).map(id)}}
+ return s}
+
+let S=seed(),ui={day:S.today,open:'b1',q:'',fb:'',ff:'due',dlg:null,f:{}},undo=null,cache=new Map,timer;
+const KEY='dance-tracker-v1',views=['today','students','fees','batches','rules'];
+const view=()=>views.includes(location.hash.slice(1))?location.hash.slice(1):'today';
+const B=id=>S.b.find(b=>b.id===id),K=id=>S.st.find(s=>s.id===id);
+const dl=b=>WK.filter(d=>b.days.includes(d)).map(d=>DN[d]).join('/'),bn=b=>`${dl(b)} ${tm(b.time)}, ${b.level}`;
+const held=(b,d)=>!S.hol[d]&&!S.off[b.id+'|'+d],mk=(b,d)=>S.m[b+'|'+d]||{saved:false,absent:[],guests:[]};
+const enr=(s,d)=>s.enr.filter(e=>e.from<=d).pop()||s.enr[0],cur=s=>B(s.enr.at(-1).b);
+const roster=(b,d)=>S.st.filter(s=>s.join<=d&&enr(s,d).b===b.id),size=b=>S.st.filter(s=>cur(s)===b).length;
+const on=d=>S.b.filter(b=>b.days.includes(dow(d))).sort((a,b)=>a.time<b.time?-1:1);
+
+// One student's term, worked out fresh from the attendance and payment records
+function calc(s){
+ if(cache.has(s.id))return cache.get(s.id);
+ const n=S.r.n,first=B(s.enr[0].b),sched=MON.filter(d=>d>=s.join&&first.days.includes(dow(d))).length;
+ const ent=s.join>MON[0]&&S.r.join==='part'?Math.min(n,sched):n;
+ const slots=MON.filter(d=>d>=s.join).map(d=>({d,b:B(enr(s,d).b)})).filter(x=>x.b.days.includes(dow(x.d))&&held(x.b,x.d)).map((x,i)=>{const m=mk(x.b.id,x.d);return{...x,free:i>=ent,st:m.saved?m.absent.includes(s.id)?'absent':'present':x.d<S.today?'unmarked':'next'}});
+ const miss=slots.filter(x=>!x.free&&x.st==='absent'),owed=Math.max(0,ent-slots.length);let used=0;
+ const guests=Object.entries(S.m).filter(([,m])=>m.guests.includes(s.id)).map(([k,m])=>({b:B(k.split('|')[0]),d:k.split('|')[1],saved:m.saved})).sort((a,b)=>a.d<b.d?-1:1);
+ for(const g of guests){g.comp=owed+miss.filter(x=>x.d<=g.d).length-used>0;if(g.comp)used++}
+ const extras=guests.filter(g=>!g.comp).length,charge=Math.round(S.r.fee*ent/n)+extras*S.r.extra,paid=s.paid.reduce((a,p)=>a+p.amt,0),mks=slots.filter(x=>x.st==='absent'||x.st==='present');
+ let trail=0;for(const x of[...mks].reverse()){if(x.st!=='absent')break;trail++}
+ const r={ent,slots,owed,guests,charge,paid,trail,credits:miss.length+owed-used,bal:Math.max(0,charge-paid),done:mks.filter(x=>!x.free).length};
+ cache.set(s.id,r);return r}
+
+const strip=c=>`<span class="taal" aria-hidden="true">${Array.from({length:c.ent},(_,i)=>`<i class="${c.slots[i]?.st||'owed'}"></i>`).join('')}</span>`;
+const feeT=c=>c.bal?`<span class="red">${rs(c.bal)} due</span>`:'Paid';
+const kid=s=>{const c=calc(s);return`<button class="kid" id="k-${s.id}" data-a="student" data-v="${s.id}"><span class="n"><b>${esc(s.name)}</b><small>${bn(cur(s))}</small><small>${c.done} of ${c.ent} classes${c.credits?`, ${c.credits} to make up`:''}</small></span>${strip(c)}<span style="width:76px;text-align:right;font-size:15px">${feeT(c)}</span></button>`};
+
+const heroes={
+ today(){const mo=add(ui.day,-((dow(ui.day)+6)%7)),h=S.hol[ui.day],n=on(ui.day).filter(b=>held(b,ui.day)).length;
+  return`<div class="row"><h1 class="sp">${LONG[dow(ui.day)]} ${dn(ui.day)} January</h1><button class="ghost" id="pw" data-a="week" data-v="-7" aria-label="Previous week" ${mo<=MON[0]?'disabled':''}>←</button><button class="ghost" id="nw" data-a="week" data-v="7" aria-label="Next week" ${add(mo,7)>MON[30]?'disabled':''}>→</button></div>
+  <p class="sub">${h?esc(h)+', no classes':n?pl(n,'class')+' on this day':'No classes on this day'}</p>
+  <div class="week">${Array.from({length:7},(_,i)=>{const d=add(mo,i),c=on(d).filter(b=>held(b,d)).length;return`<button id="d-${d}" data-a="day" data-v="${d}" class="${d===ui.day?'on':''}" ${d===ui.day?'aria-current="date"':''} ${MON.includes(d)?'':'disabled'}>${DN[dow(d)]}<b>${dn(d)}</b><small>${d===S.today?'Today':S.hol[d]?'Off':MON.includes(d)&&c?c:''}</small></button>`}).join('')}</div>`},
+ students(){const c=S.st.map(calc).reduce((a,c)=>a+Math.max(0,c.credits),0);return`<h1>${pl(S.st.length,'student')}</h1><p class="sub">${pl(c,'compensation class')} still to be used this term.</p>`},
+ fees(){const cs=S.st.map(calc),t=cs.reduce((a,c)=>a+c.charge,0),b=cs.reduce((a,c)=>a+c.bal,0),m=x=>S.st.flatMap(s=>s.paid).filter(p=>p.mode===x).reduce((a,p)=>a+p.amt,0);
+  return`<h1>${b?rs(b)+' still to collect':'January is fully collected'}</h1><p class="sub">${rs(t-b)} of ${rs(t)} in for January: ${rs(m('UPI'))} by UPI, ${rs(m('Cash'))} in cash.</p><div class="bar"><i style="width:${t?100*(t-b)/t:0}%"></i></div>`},
+ batches(){const f=S.b.filter(b=>size(b)>=b.cap).length;return`<h1>${pl(S.b.length,'batch')} a week</h1><p class="sub">${S.b.reduce((a,b)=>a+Math.max(0,b.cap-size(b)),0)} open seats. ${f?pl(f,'batch')+' full.':'No batch is full.'}</p>`},
+ rules(){return`<h1>${rs(S.r.fee)} for ${S.r.n} classes</h1><p class="sub">Change a rule and every balance in the app updates.</p>`}};
+
+const mains={
+ today(){const d=ui.day,h=S.hol[d];
+  const cards=h?`<p>${esc(h)}. Students in these batches get the lost class back as a compensation class.</p>`:on(d).map(b=>{
+   const m=mk(b.id,d),r=roster(b,d),off=!held(b,d),fut=d>S.today,open=ui.open===b.id,g=m.guests.map(K).filter(Boolean);
+   return`<div class="card"><div class="row"><div class="sp"><div class="big time">${tm(b.time)}</div>${b.level}, ${pl(r.length,'student')}${g.length?` and ${pl(g.length,'visitor')}`:''}</div>
+   ${off?`<span class="red">Cancelled</span><button id="un-${b.id}" data-a="uncancel" data-v="${b.id}">Restore</button>`:`<span class="tag">${m.saved?`${r.length-m.absent.length+g.length} present`:fut?'Upcoming':'Not marked'}</span><button id="op-${b.id}" data-a="open" data-v="${b.id}" aria-expanded="${open}">${open?'Close':fut?'View':m.saved?'Edit':'Mark'}</button>`}</div>
+   ${open&&!off?`<div style="margin-top:14px">${fut?'':`<p class="mut" style="margin-bottom:8px">Everyone starts as present. Tap whoever is missing.</p>`}
+   ${r.map(s=>{const a=m.absent.includes(s.id),c=calc(s);return`<div class="row" style="flex-wrap:nowrap"><button class="kid" id="t-${s.id}" data-a="toggle" data-v="${b.id}|${s.id}" aria-pressed="${a}" ${fut?'disabled style="opacity:1"':''}><span class="n"><b>${esc(s.name)}</b><small>${(i=>i>=c.ent?`Free class, ${c.ent} already done`:`Class ${i+1} of ${c.ent}`)(c.slots.findIndex(x=>x.d===d))}${c.bal?`, ${rs(c.bal)} due`:''}</small></span><span class="tag">${fut?'Expected':a?'Absent':'Present'}</span></button>${a&&m.saved?`<button id="ms-${s.id}" data-a="absentmsg" data-v="${s.id}">Message</button>`:''}</div>`}).join('')}
+   ${g.map(s=>{const x=calc(s).guests.find(x=>x.b===b&&x.d===d);return`<div class="kid"><span class="n"><b>${esc(s.name)}</b><small>Visiting from ${dl(cur(s))}</small></span><span class="tag">${x.comp?'Compensation':'Extra, '+(S.r.extra?rs(S.r.extra):'free')}</span><button id="rg-${s.id}" data-a="unguest" data-v="${b.id}|${s.id}" aria-label="Remove ${esc(s.name)}">✕</button></div>`}).join('')}
+   <div style="border-top:1px solid var(--line);padding:14px 0"><label for="guest">Add a student from another batch<select id="guest" data-b="${b.id}"><option value="">Choose a student</option>${S.st.filter(s=>s.join<=d&&!r.includes(s)&&!g.includes(s)).sort((a,b)=>calc(b).credits-calc(a).credits||(a.name<b.name?-1:1)).map(s=>`<option value="${s.id}">${esc(s.name)} (${calc(s).credits>0?calc(s).credits+' to make up':'extra class'})</option>`).join('')}</select></label></div>
+   <div class="row">${fut?'':`<button class="main" id="save" data-a="save" data-v="${b.id}" ${m.saved?'disabled':''}>${m.saved?'Attendance saved':'Save attendance'}</button>`}${m.saved?'':`<button id="cx" data-a="cancel" data-v="${b.id}">Cancel this class</button>`}</div></div>`:''}</div>`}).join('')||'<p>Pick another day above, or use this free day for a rehearsal.</p>';
+  const un=S.b.flatMap(b=>MON.filter(x=>x<S.today&&b.days.includes(dow(x))&&held(b,x)&&!mk(b.id,x).saved).map(x=>({b,x})));
+  const risk=S.st.map(s=>({s,c:calc(s)})).filter(x=>x.c.trail>1).sort((a,b)=>b.c.bal-a.c.bal);
+  return`<div class="cols"><section><h2>Classes</h2>${cards}${d>S.today?`<p style="margin-top:14px"><button id="jump" data-a="jump">Make this “today” in the demo</button></p>`:''}</section>
+  <section><h2>Needs a look</h2>${un.map(({b,x})=>`<button class="kid" id="un-${b.id}${x}" data-a="goto" data-v="${b.id}|${x}"><span class="n"><b>${sh(x)}, ${tm(b.time)}</b><small>Attendance not marked</small></span><span class="tag">Mark</span></button>`).join('')}${risk.map(({s,c})=>`<button class="kid" id="r-${s.id}" data-a="student" data-v="${s.id}"><span class="n"><b>${esc(s.name)}</b><small>Missed the last ${c.trail} classes${c.bal?` and has ${rs(c.bal)} due`:''}</small></span><span class="tag">Open</span></button>`).join('')}${un.length+risk.length?'':'<p>Nothing right now. Students who miss two classes in a row show up here.</p>'}</section></div>`},
+ students(){return`<div class="tools"><input id="q" type="search" placeholder="Search by name" aria-label="Search by name" value="${esc(ui.q)}"><select id="fb" aria-label="Batch"><option value="">All batches</option>${S.b.map(b=>`<option value="${b.id}" ${ui.fb===b.id?'selected':''}>${bn(b)}</option>`).join('')}</select><button class="main" id="addst" data-a="dlg" data-v="add">Add student</button></div><p class="mut" style="font-size:14px">Each strip is one term: solid came, red missed, grey to come, dashed lost to a holiday.</p><section id="list">${lists.students()}</section>`},
+ fees(){return`<div class="row" style="margin-bottom:14px">${[['due','Due'],['paid','Paid'],['all','All']].map(([k,t])=>`<button id="ff-${k}" data-a="ff" data-v="${k}" class="${ui.ff===k?'main':''}" aria-pressed="${ui.ff===k}">${t}</button>`).join('')}</div><section>${lists.fees()}</section><section><h2>Next billing day: Monday 1 February</h2><p>${pl(S.st.length,'student')} at ${rs(S.r.fee)} each comes to ${rs(S.st.length*S.r.fee)}. January balances carry over.</p></section>`},
+ batches(){return`<section><div class="row" style="margin-bottom:12px"><h2 class="sp" style="margin:0">Weekly batches</h2><button class="main" id="addb" data-a="dlg" data-v="batch">Add batch</button></div><div class="two">${[...S.b].map(b=>{const n=size(b),c=MON.filter(d=>b.days.includes(dow(d))),h=c.filter(d=>held(b,d)).length;return`<div class="card"><div class="row"><div class="sp"><div class="big time">${tm(b.time)}</div>${b.level}</div><div class="days" aria-label="${dl(b)}">${WK.map(d=>`<span class="${b.days.includes(d)?'y':''}">${DN[d][0]}</span>`).join('')}</div></div><div class="seat"><i class="${n>=b.cap?'full':''}" style="width:${Math.min(100,100*n/b.cap)}%"></i></div><p style="margin-top:6px">${n>=b.cap?`Full, ${n} of ${b.cap} seats`:`${n} of ${b.cap} seats taken`}. <span class="mut">${h} classes this January${h<S.r.n?`, ${S.r.n-h} owed as compensation`:h>S.r.n?`, the last ${h-S.r.n} free`:''}.</span></p></div>`}).join('')}</div></section>
+  <section><h2>Holidays</h2>${Object.entries(S.hol).sort().map(([d,t])=>`<div class="kid"><span class="n"><b>${esc(t)}</b><small>${sh(d)}, affects ${pl(on(d).length,'batch')}</small></span><button id="h-${d}" data-a="unhol" data-v="${d}">Remove</button></div>`).join('')}<p style="margin-top:12px"><button id="addh" data-a="dlg" data-v="hol">Add holiday</button></p></section>`},
+ rules(){const r=S.r,ex=6;return`<div class="cols"><section class="stk"><h2 style="margin:0">Fees</h2><label for="r-fee">Term fee (₹)<input id="r-fee" type="number" min="0" inputmode="numeric" value="${r.fee}"></label><label for="r-extra">Charge per extra class (₹)<input id="r-extra" type="number" min="0" inputmode="numeric" value="${r.extra}"></label>
+  <fieldset><legend>Someone joins mid-month with ${ex} classes left. They pay:</legend>${[['part',rs(r.fee*ex/r.n),`Only for the ${ex} classes left, then the full fee from the 1st.`],['full',rs(r.fee),`The full fee. The ${r.n-ex} classes they can't get this month become compensation classes.`]].map(([k,a,t])=>`<label class="pick" for="j-${k}"><input type="radio" name="join" id="j-${k}" value="${k}" ${r.join===k?'checked':''}><span><b>${a}</b>${t}</span></label>`).join('')}</fieldset></section>
+  <section><h2>How the count works</h2>${[['A student misses a class','It still counts towards the 8 and gives one compensation class. No refund.'],['The institute cancels, or there’s a holiday','If the batch falls short of 8, the gap becomes compensation classes.'],['A month has more than 8 classes','Classes after the 8th are free. Missing one gives nothing back.'],['A student visits another batch','It uses a compensation class if they have one. If not, it is logged as an extra.'],['A student switches batch','Their count, compensation and fees move with them.']].map(([a,b])=>`<div class="kid"><span class="n"><b>${a}</b><small style="font-size:15px">${b}</small></span></div>`).join('')}</section></div>`}};
+
+const lists={
+ students(){const r=S.st.filter(s=>s.name.toLowerCase().includes(ui.q.trim().toLowerCase())&&(!ui.fb||cur(s).id===ui.fb)).sort((a,b)=>a.name<b.name?-1:1);return r.length?`<div class="two">${r.map(kid).join('')}</div>`:'<p style="padding:16px 0">No student matches. Try another name or batch.</p>'},
+ fees(){const r=S.st.map(s=>({s,c:calc(s)})).filter(x=>ui.ff==='all'||(ui.ff==='due')===(x.c.bal>0)).sort((a,b)=>b.c.bal-a.c.bal||(a.s.name<b.s.name?-1:1));
+  return r.map(({s,c})=>`<div class="kid" style="flex-wrap:wrap"><span class="n" style="min-width:150px"><b>${esc(s.name)}</b><small>${bn(cur(s))}</small></span><span style="text-align:right"><b class="big" style="font-size:24px;font-weight:850">${rs(c.bal||c.paid)}</b><small>${c.bal?c.paid?`${rs(c.paid)} paid so far`:'Nothing paid yet':`Paid ${s.paid.length?sh(s.paid.at(-1).on)+', '+s.paid.at(-1).mode:''}`}</small></span>${c.bal?`<span class="row" style="flex-wrap:nowrap"><button id="rm-${s.id}" data-a="remind" data-v="${s.id}">Remind</button><button class="main" id="py-${s.id}" data-a="pay" data-v="${s.id}">Record</button></span>`:''}</div>`).join('')||'<p>No one here. Every January fee is in.</p>'}};
+
+const v=(i,d='')=>esc(ui.f[i]??d),x='<button data-a="close" id="close" aria-label="Close">✕</button>',head=t=>`<div class="row" style="flex-wrap:nowrap;align-items:start;margin-bottom:16px"><h2 class="sp">${t}</h2>${x}</div>`;
+const draft=()=>{const j=ui.f['f-join']||S.today,b=ui.f['f-batch']||S.b.find(b=>size(b)<b.cap)?.id||S.b[0].id;return{id:'tmp',name:(ui.f['f-name']||'').trim(),phone:(ui.f['f-phone']||'').trim(),join:j,enr:[{b,from:j}],paid:[]}};
+const quote=()=>{cache.delete('tmp');const s=draft(),c=calc(s),b=cur(s);cache.delete('tmp');return`<span class="big" style="font-size:30px">${rs(c.charge)}</span> for January, covering ${pl(c.ent,'class')}${c.owed?`, ${c.owed} of them as compensation`:''}. Then ${rs(S.r.fee)} from 1 February.${size(b)>=b.cap?'\n<span class="red">This batch is already full.</span>':''}`};
+const dlgs={
+ student({id}){const s=K(id),c=calc(s),b=cur(s),W={present:'Came',absent:'Missed',next:'To come',unmarked:'Not marked'};
+  const opts=c.credits>0?MON.filter(d=>d>=S.today&&d<=add(S.today,9)).flatMap(d=>on(d).filter(y=>y.level===b.level&&y!==b&&held(y,d)&&!mk(y.id,d).saved&&!mk(y.id,d).guests.includes(id)&&roster(y,d).length+mk(y.id,d).guests.length<y.cap).map(y=>({d,y}))).slice(0,4):[];
+  return head(esc(s.name))+`<div class="stk"><p>${bn(b)}. Parent: ${esc(s.phone||'no number')}.${s.join>MON[0]?` Joined ${sh(s.join)}.`:''}</p>
+  <div class="term">${Array.from({length:c.ent},(_,i)=>{const t=c.slots[i];return t?`<div class="${t.st}"><b>${dn(t.d)}</b>${DN[dow(t.d)]}<br>${W[t.st]}</div>`:'<div class="owed"><b>+1</b>Lost to a holiday</div>'}).join('')}</div>
+  <p><b>${c.done} of ${c.ent} classes done.</b> ${c.credits>0?pl(c.credits,'compensation class')+' to use.':'Nothing to make up.'}</p>
+  ${c.guests.map(g=>`<p>${g.comp?'Compensation':'Extra class'}: ${sh(g.d)}, ${tm(g.b.time)}${g.saved?'':' (booked)'}</p>`).join('')}
+  ${opts.length?`<div><h3 style="margin-bottom:8px">Make up a class</h3>${opts.map(({d,y})=>`<div class="kid"><span class="n"><b>${sh(d)}, ${tm(y.time)}</b><small>${pl(y.cap-roster(y,d).length-mk(y.id,d).guests.length,'seat')} free</small></span><button id="bk-${y.id}${d}" data-a="book" data-v="${y.id}|${d}|${id}">Book</button></div>`).join('')}</div>`:c.credits>0?`<p class="mut">No other ${b.level} batch has a free seat in the next 10 days.</p>`:''}
+  <div><h3 style="margin-bottom:8px">January fee</h3><div class="row"><span class="sp">${rs(c.paid)} of ${rs(c.charge)} paid</span>${c.bal?`<button data-a="remind" id="dr" data-v="${id}">Remind</button><button class="main" data-a="pay" id="dp" data-v="${id}">Record ${rs(c.bal)}</button>`:'<span class="tag">Paid</span>'}</div></div>
+  <label for="switch">Batch, from the next day<select id="switch" data-s="${id}">${S.b.map(y=>`<option value="${y.id}" ${y===b?'selected':''} ${y!==b&&size(y)>=y.cap?'disabled':''}>${bn(y)}${y!==b&&size(y)>=y.cap?' (full)':''}</option>`).join('')}</select></label></div>`},
+ pay({id}){const s=K(id),c=calc(s);return head('Payment from '+esc(s.name))+`<form data-f="pay"><label for="f-amt">Amount (₹)<input id="f-amt" type="number" min="1" inputmode="numeric" required value="${v('f-amt',c.bal)}"></label><label for="f-mode">Paid by<select id="f-mode">${['UPI','Cash'].map(m=>`<option ${ui.f['f-mode']===m?'selected':''}>${m}</option>`).join('')}</select></label><p class="mut">A smaller amount is kept as a part payment.</p><button class="main">Record payment</button></form>`},
+ msg({title,text}){return head(esc(title))+`<div class="stk"><div class="note" id="msgt">${esc(text)}</div><div class="row"><button class="main" data-a="copy" id="copy">Copy message</button><span class="mut sp">The real app would open WhatsApp with this filled in.</span></div></div>`},
+ add(){const d=draft();return head('Add a student')+`<form data-f="add"><label for="f-name">Name<input id="f-name" required maxlength="60" value="${v('f-name')}"></label><label for="f-phone">Parent’s phone<input id="f-phone" type="tel" maxlength="20" value="${v('f-phone')}"></label><label for="f-batch">Batch<select id="f-batch">${S.b.map(b=>`<option value="${b.id}" ${b.id===d.enr[0].b?'selected':''}>${bn(b)} (${size(b)}/${b.cap})</option>`).join('')}</select></label><label for="f-join">Joins on<input id="f-join" type="date" required min="${S.today}" max="${MON[30]}" value="${v('f-join',S.today)}"></label><div class="note" id="quote">${quote()}</div><button class="main">Add student</button></form>`},
+ batch(){return head('Add a batch')+`<form data-f="batch"><fieldset><legend>Days (two or more)</legend><div class="row">${WK.map(d=>`<label class="row" for="f-d${d}" style="gap:6px;min-height:44px"><input type="checkbox" id="f-d${d}" ${ui.f['f-d'+d]?'checked':''}>${DN[d]}</label>`).join('')}</div></fieldset><label for="f-time">Start time<input id="f-time" type="time" required value="${v('f-time','17:00')}"></label><label for="f-level">Level<select id="f-level">${['Beginners','Intermediate','Advanced'].map(l=>`<option ${ui.f['f-level']===l?'selected':''}>${l}</option>`).join('')}</select></label><label for="f-cap">Seats<input id="f-cap" type="number" min="1" max="60" required value="${v('f-cap',8)}"></label><p class="red" id="err" role="alert"></p><button class="main">Add batch</button></form>`},
+ hol(){return head('Add a holiday')+`<form data-f="hol"><label for="f-hd">Date<input id="f-hd" type="date" required min="${S.today}" max="${MON[30]}" value="${v('f-hd')}"></label><label for="f-hn">Name<input id="f-hn" required maxlength="40" value="${v('f-hn')}"></label><button class="main">Add holiday</button></form>`}};
+
+function render(){
+ cache.clear();const w=view(),f=document.activeElement?.id;
+ $('nav').innerHTML=views.map(t=>`<a href="#${t}" ${t===w?'aria-current="page"':''}>${t[0].toUpperCase()+t.slice(1)}</a>`).join('');
+ $('hero').innerHTML=heroes[w]();$('main').innerHTML=`<div class="in">${mains[w]()}</div>`;
+ const d=$('dlg');if(ui.dlg){d.innerHTML=dlgs[ui.dlg.t](ui.dlg);if(!d.open)d.showModal()}else if(d.open)d.close();
+ if(f&&$(f))$(f).focus({preventScroll:true});
+ try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}}
+function toast(t,u){clearTimeout(timer);undo=u||null;const e=$('toast');e.innerHTML=`<span>${esc(t)}</span>${u?'<button data-a="undo">Undo</button>':''}`;e.hidden=false;(ui.dlg?$('dlg'):document.body).append(e);timer=setTimeout(()=>{e.hidden=true},6000)}
+function act(t,fn){const p=JSON.stringify(S);fn();document.body.append($('toast'));render();if(t)toast(t,p)}
+const show=(t,o={})=>{ui.dlg={t,...o};ui.f={};document.body.append($('toast'));render();$('dlg').scrollTop=0},shut=()=>{ui.dlg=null;ui.f={};document.body.append($('toast'));render()};
+const M=(b,d)=>S.m[b+'|'+d]??={saved:false,absent:[],guests:[]},flip=(a,i)=>a.includes(i)?a.splice(a.indexOf(i),1):a.push(i);
+
+const A={
+ day(d){ui.day=d;ui.open=on(d)[0]?.id;render()},
+ week(n){let d=add(ui.day,+n);ui.day=d<MON[0]?MON[0]:d>MON[30]?MON[30]:d;ui.open=on(ui.day)[0]?.id;render()},
+ open(b){ui.open=ui.open===b?null:b;render()},
+ goto(k){[ui.open,ui.day]=k.split('|');render();scrollTo(0,0)},
+ jump(){act(`Today is now ${sh(ui.day)}`,()=>S.today=ui.day)},
+ toggle(k){const[b,s]=k.split('|');act('',()=>flip(M(b,ui.day).absent,s))},
+ save(b){const m=mk(b,ui.day);act(m.absent.length?`Saved. ${m.absent.length} absent`:'Saved. Everyone was present',()=>M(b,ui.day).saved=true)},
+ unguest(k){const[b,s]=k.split('|');act(K(s).name+' removed',()=>flip(M(b,ui.day).guests,s))},
+ cancel(b){const y=B(b);act('Class cancelled',()=>S.off[b+'|'+ui.day]=1);show('msg',{title:'Tell the batch',text:`Namaste! The ${y.level} class on ${sh(ui.day)} at ${tm(y.time)} is cancelled. If this leaves your term short of ${S.r.n} classes, you can make it up in another batch. Sorry for the short notice.`})},
+ uncancel(b){act('Class restored',()=>delete S.off[b+'|'+ui.day])},
+ student(id){show('student',{id})},dlg(t){show(t)},pay(id){show('pay',{id})},close:shut,
+ remind(id){const s=K(id),c=calc(s);show('msg',{title:'Fee reminder',text:`Namaste! A gentle reminder that ${s.name}'s January fee has ${rs(c.bal)} pending${c.paid?` (${rs(c.paid)} received, thank you)`:''}. You can pay by UPI or in cash at class. If you've already paid, please send us the screenshot.`})},
+ absentmsg(id){const s=K(id);show('msg',{title:'Absence message',text:`Namaste! We missed ${s.name} in class on ${sh(ui.day)}. ${calc(s).credits>0?'You can make up this class in another batch. Reply with a day that suits you and we will book it.':'See you at the next class.'}`})},
+ book(k){const[b,d,s]=k.split('|');act(`Booked for ${sh(d)}, ${tm(B(b).time)}`,()=>M(b,d).guests.push(s))},
+ ff(k){ui.ff=k;render()},unhol(d){act('Holiday removed',()=>delete S.hol[d])},
+ undo(){if(undo){S=JSON.parse(undo);undo=null;$('toast').hidden=true;if(ui.dlg?.id&&!K(ui.dlg.id))ui.dlg=null;document.body.append($('toast'));render()}},
+ reset(){act('Sample data restored',()=>{S=seed();ui.day=S.today;ui.open='b1'})},
+ copy(){const e=$('msgt'),ok=()=>$('copy').textContent='Copied',no=()=>{getSelection().selectAllChildren(e);$('copy').textContent='Selected, copy it now'};try{navigator.clipboard.writeText(e.textContent).then(ok,no)}catch{no()}}};
+const F={
+ pay(){const n=Math.round(+$('f-amt').value),m=$('f-mode').value,s=K(ui.dlg.id);ui.dlg=null;act(`${rs(n)} recorded for ${s.name}`,()=>s.paid.push({amt:n,mode:m,on:S.today}))},
+ add(){const s=draft();if(!s.name)return $('f-name').focus();s.id='s'+Date.now();ui.dlg=null;act(s.name+' added',()=>S.st.push(s))},
+ batch(){const days=WK.filter(d=>$('f-d'+d).checked);if(days.length<2)return void($('err').textContent='Pick at least two days, so a month can hold 8 classes.');const b={id:'b'+Date.now(),level:$('f-level').value,days,time:$('f-time').value,cap:+$('f-cap').value};ui.dlg=null;act('Batch added',()=>S.b.push(b))},
+ hol(){const d=$('f-hd').value,n=$('f-hn').value;ui.dlg=null;act('Holiday added',()=>S.hol[d]=n)}};
+addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset.v);else if(e.target===$('dlg'))shut()});
+addEventListener('submit',e=>{e.preventDefault();F[e.target.dataset.f]()});
+addEventListener('input',e=>{const t=e.target;if(t.id==='q'){ui.q=t.value;$('list').innerHTML=lists.students()}if(t.id.startsWith('f-')){ui.f[t.id]=t.type==='checkbox'?t.checked:t.value;if($('quote')&&(t.id!=='f-join'||t.value))$('quote').innerHTML=quote()}});
+addEventListener('change',e=>{const t=e.target;
+ if(t.id==='fb'){ui.fb=t.value;render()}
+ if(t.id==='guest'&&t.value)act(K(t.value).name+' added',()=>M(t.dataset.b,ui.day).guests.push(t.value));
+ if(t.id==='switch'){const s=K(t.dataset.s);act('Moves to '+dl(B(t.value))+' from '+sh(add(S.today,1)),()=>{const f=add(S.today,1);s.enr=s.enr.filter(x=>x.from<f);s.enr.push({b:t.value,from:f})})}
+ if(t.name==='join')act('Rule updated',()=>S.r.join=t.value);
+ if(t.id==='r-fee'||t.id==='r-extra')act('Rule updated',()=>S.r[t.id.slice(2)]=Math.max(0,Math.round(+t.value||0)))});
+$('dlg').addEventListener('cancel',e=>{e.preventDefault();shut()});
+addEventListener('hashchange',()=>{render();scrollTo(0,0)});
+function start(d){if(d?.S){S=d.S;ui=d.ui}else try{const o=JSON.parse(localStorage.getItem(KEY));if(o?.st&&o.r){if(!o.v){o.v=2;if(o.r.fee===2000){o.r.fee=3000;for(const s of o.st)for(const p of s.paid)p.amt*=1.5}}S=o;ui.day=S.today;ui.open=on(S.today)[0]?.id}}catch{}render()}
+const hot=window.claude?.hot;hot?.snapshot(()=>({S,ui}));hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script></body></html>

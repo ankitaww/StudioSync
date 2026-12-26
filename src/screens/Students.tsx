@@ -27,6 +27,7 @@ export function Students() {
           {book.data.batches.map((b) => <option key={b.id} value={b.id}>{batchName(b, book.today)}</option>)}
         </select>
         <button className="main" onClick={() => show({ type: 'addStudent' })}>Add student</button>
+        <button onClick={() => show({ type: 'import' })}>Import</button>
       </div>
       <p className="mut" style={{ fontSize: 14 }}>Each strip is one term: solid came, red missed, grey to come, dashed lost to a holiday.</p>
       <section>

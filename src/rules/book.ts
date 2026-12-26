@@ -216,7 +216,8 @@ export function createBook(data: StudioData, today: ISODate) {
 
     const paid = payments.get(id) ?? []
     const sum = (rows: typeof paid) => rows.reduce((a, p) => a + p.amount, 0)
-    const opening = h.plans.filter((p) => p.month < month).reduce((a, p) => a + chargeOf(p, h.visits), 0) - sum(paid.filter((p) => monthOf(p.paidOn) < month))
+    const owedBefore = live || month >= monthOf(s.joinDate) ? s.openingBalance : 0
+    const opening = owedBefore + h.plans.filter((p) => p.month < month).reduce((a, p) => a + chargeOf(p, h.visits), 0) - sum(paid.filter((p) => monthOf(p.paidOn) < month))
     const received = sum(paid.filter((p) => (live ? monthOf(p.paidOn) >= month : monthOf(p.paidOn) === month)))
     const charge = own ? chargeOf(own, h.visits) : 0
     const total = Math.max(0, opening + charge)
@@ -243,7 +244,7 @@ export function createBook(data: StudioData, today: ISODate) {
     const month = monthOf(payment.paidOn)
     const h = history(payment.studentId)
     const billed = h.plans.filter((p) => p.month <= month).reduce((a, p) => a + chargeOf(p, h.visits), 0)
-    return billed - (payments.get(payment.studentId) ?? []).filter((p) => byPaidOn(p, payment) <= 0).reduce((a, p) => a + p.amount, 0)
+    return student(payment.studentId).openingBalance + billed - (payments.get(payment.studentId) ?? []).filter((p) => byPaidOn(p, payment) <= 0).reduce((a, p) => a + p.amount, 0)
   }
 
   // --- Lists and totals --------------------------------------------------------------
@@ -304,7 +305,7 @@ export function quote(data: StudioData, today: ISODate, joinDate: ISODate, batch
   const month = monthOf(joinDate)
   const book = createBook({
     ...data,
-    students: [...data.students, { id, name: '', phone: '', joinDate }],
+    students: [...data.students, { id, name: '', phone: '', joinDate, openingBalance: 0 }],
     enrolments: [...data.enrolments, { id, studentId: id, batchId, startDate: joinDate, endDate: null }],
   }, today)
   const { charge, entitlement, gaps } = book.ledger(id, month)

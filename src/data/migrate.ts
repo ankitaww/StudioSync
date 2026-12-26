@@ -23,6 +23,8 @@ const MIGRATIONS: ((data: Raw) => Raw)[] = [
       settings: { ...(data.settings as Raw), instituteName: '', nextReceiptNo: inOrder.length + 1 },
     }
   },
+  // 3 → 4: what a student owed before the app was used.
+  (data) => ({ ...data, students: rows(data.students).map((s) => ({ ...s, openingBalance: 0 })) }),
 ]
 export const DATA_VERSION = MIGRATIONS.length
 

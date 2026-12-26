@@ -21,7 +21,7 @@ export function AddStudent() {
     const trimmed = name.trim()
     if (!trimmed) return setName('')
     show(null)
-    act(`${trimmed} added`, (d) => addStudent(d, { id: newId(), name: trimmed, phone: phone.trim(), joinDate }, batchId, newId()))
+    act(`${trimmed} added`, (d) => addStudent(d, { id: newId(), name: trimmed, phone: phone.trim(), joinDate, openingBalance: 0 }, batchId, newId()))
   }
   return (
     <Modal title="Add a student" onClose={close}>

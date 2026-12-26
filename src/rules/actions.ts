@@ -61,6 +61,10 @@ export const addPayment = (data: StudioData, id: string, studentId: string, amou
     payments: [...data.payments, { id, studentId, amount: Math.round(amount), mode, paidOn, receiptNo: data.settings.nextReceiptNo, voidedOn: null, voidReason: '' }],
   })
 
+export interface NewStudent { student: Student; batchId: string; enrolmentId: string }
+export const importStudents = (data: StudioData, rows: NewStudent[]): StudioData =>
+  rows.reduce((d, r) => addStudent(d, r.student, r.batchId, r.enrolmentId), data)
+
 /** Moves a student from tomorrow, or from their first day if they haven't started. */
 export function switchBatch(data: StudioData, today: ISODate, studentId: string, batchId: string, enrolmentId: string): StudioData {
   const student = data.students.find((s) => s.id === studentId)

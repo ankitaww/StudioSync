@@ -13,6 +13,7 @@ export type Dialog =
   | { type: 'addBatch' }
   | { type: 'addHoliday' }
   | { type: 'restore' }
+  | { type: 'import' }
   | { type: 'editStudent'; id: string }
   | { type: 'editBatch'; batchId: string }
 

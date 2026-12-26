@@ -6,6 +6,7 @@ import { AddStudent } from './AddStudent'
 import { CorrectPayment } from './CorrectPayment'
 import { EditBatch } from './EditBatch'
 import { EditStudent } from './EditStudent'
+import { ImportStudents } from './ImportStudents'
 import { MessageDialog } from './MessageDialog'
 import { PaymentDialog } from './PaymentDialog'
 import { ReceiptDialog } from './ReceiptDialog'
@@ -28,6 +29,7 @@ export function Dialogs() {
     case 'addHoliday': return <AddHoliday />
     case 'editStudent': return <EditStudent id={dialog.id} />
     case 'editBatch': return <EditBatch batchId={dialog.batchId} />
+    case 'import': return <ImportStudents />
     case 'restore': return <RestoreDialog />
   }
 }

@@ -1,0 +1,67 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Navigate, Route, Routes, useLocation } from 'react-router'
+import { Dialogs } from './dialogs/Dialogs'
+import { createBook, monthOf } from './rules'
+import { Batches } from './screens/Batches'
+import { Fees } from './screens/Fees'
+import { Rules } from './screens/Rules'
+import { Students } from './screens/Students'
+import { Today } from './screens/Today'
+import { DEMO_TODAY, realToday } from './state/clock'
+import { AppContext, type App as AppState, type Dialog, type View } from './state/context'
+import type { Store } from './state/store'
+
+const startView = (book: ReturnType<typeof createBook>): View => ({
+  day: book.today, openBatch: book.batchesOn(book.today)[0]?.id ?? null, search: '', batchFilter: '', feeFilter: 'due',
+  billMonth: book.currentMonth, planMonth: book.currentMonth,
+})
+
+export function App({ store, reset }: { store: Store; reset?: () => Promise<void> }) {
+  const [view, patchView] = useState(() => startView(store.get().book))
+  const [dialog, show] = useState<Dialog | null>(null)
+  const setView = useCallback((patch: Partial<View>) => patchView((v) => ({ ...v, ...patch })), [])
+  const { pathname } = useLocation()
+  useEffect(() => { scrollTo(0, 0) }, [pathname])
+
+  // When the date moves, anything that was showing "now" moves with it.
+  useEffect(() => {
+    let { today } = store.get().book
+    return store.subscribe(() => {
+      const { book } = store.get()
+      if (book.today === today) return
+      const was = today
+      today = book.today
+      patchView((v) => ({
+        ...v,
+        day: v.day === was ? today : v.day,
+        billMonth: v.billMonth === monthOf(was) || v.billMonth > monthOf(today) ? monthOf(today) : v.billMonth,
+        planMonth: v.planMonth === monthOf(was) ? monthOf(today) : v.planMonth,
+      }))
+    })
+  }, [store])
+  useEffect(() => {
+    if (DEMO_TODAY) return
+    const check = () => store.setToday(realToday())
+    const timer = setInterval(check, 60_000)
+    document.addEventListener('visibilitychange', check)
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', check) }
+  }, [store])
+
+  const app = useMemo((): AppState => ({
+    store, view, setView, dialog, show,
+    reset: reset && (() => void reset().then(() => patchView(startView(store.get().book)))),
+  }), [store, view, setView, dialog, reset])
+  return (
+    <AppContext value={app}>
+      <Routes>
+        <Route path="/today" element={<Today />} />
+        <Route path="/students" element={<Students />} />
+        <Route path="/fees" element={<Fees />} />
+        <Route path="/batches" element={<Batches />} />
+        <Route path="/rules" element={<Rules />} />
+        <Route path="*" element={<Navigate to="/today" replace />} />
+      </Routes>
+      <Dialogs />
+    </AppContext>
+  )
+}

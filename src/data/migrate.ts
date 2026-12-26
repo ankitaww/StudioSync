@@ -1,0 +1,29 @@
+import type { StudioData } from '../rules'
+import { TABLES } from './repository'
+
+type Raw = Record<string, unknown>
+
+/**
+ * One step per change in the shape of the records. MIGRATIONS[n] turns version n into n + 1.
+ * Never edit a step once people have saved data with it; add a new one.
+ */
+const MIGRATIONS: ((data: Raw) => Raw)[] = [
+  // 0 → 1: records had no version. Nothing else changed.
+  (data) => data,
+]
+export const DATA_VERSION = MIGRATIONS.length
+
+const isObject = (x: unknown): x is Raw => typeof x === 'object' && x !== null && !Array.isArray(x)
+
+/** Brings saved records of any earlier version up to date. Throws if they are damaged or newer than this app. */
+export function migrate(saved: unknown): { data: StudioData; from: number } {
+  if (!isObject(saved)) throw new Error('The saved records are damaged.')
+  const { version = 0, ...rest } = saved
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 0) throw new Error('The saved records are damaged.')
+  if (version > DATA_VERSION) throw new Error('These records come from a newer version of Studio Sync. Update the app by reloading it, then try again.')
+  if (!isObject(rest.settings) || TABLES.some((t) => !Array.isArray(rest[t]) || !(rest[t] as unknown[]).every(isObject))) throw new Error('The saved records are incomplete.')
+  const data = MIGRATIONS.slice(version).reduce((d, step) => step(d), rest)
+  return { data: data as unknown as StudioData, from: version }
+}
+
+export const withVersion = (data: StudioData) => ({ version: DATA_VERSION, ...data })

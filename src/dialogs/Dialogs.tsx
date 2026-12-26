@@ -5,6 +5,7 @@ import { AddHoliday } from './AddHoliday'
 import { AddStudent } from './AddStudent'
 import { MessageDialog } from './MessageDialog'
 import { PaymentDialog } from './PaymentDialog'
+import { RestoreDialog } from './RestoreDialog'
 import { StudentDialog } from './StudentDialog'
 
 export function Dialogs() {
@@ -18,5 +19,6 @@ export function Dialogs() {
     case 'addStudent': return <AddStudent />
     case 'addBatch': return <AddBatch />
     case 'addHoliday': return <AddHoliday />
+    case 'restore': return <RestoreDialog />
   }
 }

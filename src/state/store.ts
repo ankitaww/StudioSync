@@ -70,6 +70,15 @@ export async function createStore(repo: Repository, start: ISODate, fresh: () =>
       emit({ book: moveTo(applyChanges(snapshot.book.data, changes), today).book, toast: null })
     },
     dismiss(id: number) { if (snapshot.toast?.id === id) { undoTo = null; emit({ toast: null }) } },
+    /** Swaps in a whole set of records, all or nothing. Can't be undone. Rejects, changing nothing, if they can't be saved. */
+    async replace(data: StudioData, text: string) {
+      const { today } = snapshot.book
+      const next = settle(data, today)
+      await queue
+      await repo.replace(next)
+      undoTo = null
+      emit({ book: createBook(next, today), toast: toastOf(text) })
+    },
     /** Moves to a new day without a message, for when midnight passes. */
     setToday(today: ISODate) { if (today !== snapshot.book.today) emit({ book: moveTo(snapshot.book.data, today).book }) },
     reload,

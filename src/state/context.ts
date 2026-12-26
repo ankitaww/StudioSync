@@ -1,4 +1,5 @@
 import { createContext, useContext, useSyncExternalStore } from 'react'
+import type { Backup } from '../data/backup'
 import type { ISODate, Month } from '../rules'
 import type { Store } from './store'
 
@@ -9,6 +10,7 @@ export type Dialog =
   | { type: 'addStudent' }
   | { type: 'addBatch' }
   | { type: 'addHoliday' }
+  | { type: 'restore' }
 
 /** What is being looked at. Kept while moving between screens, and never saved. */
 export interface View {
@@ -28,6 +30,11 @@ export interface App {
   setView: (patch: Partial<View>) => void
   dialog: Dialog | null
   show: (dialog: Dialog | null) => void
+  /** The day a backup was last downloaded in this browser. */
+  lastBackup: ISODate | null
+  downloadBackup: () => void
+  /** Replaces every record with a backup's. Rejects if it can't be saved. */
+  restore: (backup: Backup) => Promise<void>
   /** Dev only: puts the sample data back. */
   reset?: () => void
 }

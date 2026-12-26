@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ScreenShell } from '../components/Shell'
-import { monthTitle, rupees } from '../format'
+import { monthTitle, rupees, shortDate } from '../format'
 import { changeRules, type JoinRule } from '../rules'
 import { useApp } from '../state/context'
 
@@ -16,7 +16,7 @@ function RupeeField({ label, value, onSave }: { label: string; value: number; on
 }
 
 export function Rules() {
-  const { book, act } = useApp()
+  const { book, act, show, lastBackup, downloadBackup } = useApp()
   const r = book.settings
   const n = r.classCount
   const left = Math.min(6, n)
@@ -51,6 +51,11 @@ export function Rules() {
           {facts.map(([title, text]) => <div className="kid" key={title}><span className="n"><b>{title}</b><small style={{ fontSize: 15 }}>{text}</small></span></div>)}
         </section>
       </div>
+      <section><h2>Records</h2>
+        <p>{lastBackup ? `Last backup downloaded ${shortDate(lastBackup)} ${lastBackup.slice(0, 4)}.` : 'No backup has been made in this browser yet.'} Records are only in this browser, so download one often.</p>
+        <p className="mut" style={{ margin: '6px 0 14px' }}>The file holds children’s names, phone numbers and fees. Keep it private.</p>
+        <div className="row"><button className="main" onClick={downloadBackup}>Download backup</button><button onClick={() => show({ type: 'restore' })}>Restore a backup</button></div>
+      </section>
     </ScreenShell>
   )
 }

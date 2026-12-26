@@ -1,8 +1,41 @@
-import type { StudioData } from '../rules'
-import { KEYS, TABLES } from './repository'
+import { firstDay, lastDay, sessionId, type StudioData } from '../rules'
+import { KEYS, TABLES, type Table } from './repository'
+
+type Check = (x: unknown) => boolean
+const text: Check = (x) => typeof x === 'string'
+const id: Check = (x) => typeof x === 'string' && x !== ''
+const number: Check = (x) => typeof x === 'number' && Number.isFinite(x)
+const flag: Check = (x) => typeof x === 'boolean'
+const month: Check = (x) => typeof x === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(x)
+const date: Check = (x) => typeof x === 'string' && month(x.slice(0, 7)) && /^\d{4}-\d\d-\d\d$/.test(x) && x >= firstDay(x.slice(0, 7)) && x <= lastDay(x.slice(0, 7))
+const time: Check = (x) => typeof x === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(x)
+const oneOf = (...values: string[]): Check => (x) => values.includes(x as string)
+const orNull = (check: Check): Check => (x) => x === null || check(x)
+const weekdays: Check = (x) => Array.isArray(x) && x.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)
+
+/** The type of every field. A new field needs a line here and a step in migrate.ts. */
+const SETTINGS: { [F in keyof StudioData['settings']]: Check } = {
+  termFee: number, classCount: number, extraClassCharge: number, joinRule: oneOf('part', 'full'), billingStartMonth: month, creditExpiryMonths: orNull(number),
+}
+const FIELDS: { [T in Table]: { [F in keyof StudioData[T][number]]: Check } } = {
+  students: { id, name: id, phone: text, joinDate: date },
+  batches: { id, level: oneOf('Beginners', 'Intermediate', 'Advanced'), days: weekdays, time, seats: number },
+  enrolments: { id, studentId: id, batchId: id, startDate: date, endDate: orNull(date) },
+  holidays: { date, name: text },
+  sessions: { id, batchId: id, date, status: oneOf('scheduled', 'cancelled'), marked: flag },
+  terms: { studentId: id, billingMonth: month, fee: number, classCount: number, extraClassCharge: number, joinRule: oneOf('part', 'full') },
+  payments: { id, studentId: id, amount: number, mode: oneOf('UPI', 'Cash'), paidOn: date },
+  attendance: { sessionId: id, studentId: id, kind: oneOf('regular', 'visit'), status: oneOf('present', 'absent'), creditKey: orNull(id) },
+}
 
 /** The checks a database would hold as constraints. */
 export function validate(data: StudioData): void {
+  const shape = (what: string, row: object, fields: Record<string, Check>) => {
+    for (const [name, check] of Object.entries(fields)) if (!check((row as Record<string, unknown>)[name])) throw new Error(`The ${what} records have a bad ${name}`)
+  }
+  shape('settings', data.settings, SETTINGS)
+  for (const table of TABLES) for (const row of data[table]) shape(table, row, FIELDS[table])
+
   const unique = (what: string, keys: string[]) => {
     if (new Set(keys).size !== keys.length) throw new Error(`Duplicate ${what}`)
   }
@@ -22,12 +55,15 @@ export function validate(data: StudioData): void {
     if (!Number.isInteger(b.seats) || b.seats < 1) throw new Error('A batch needs at least one seat')
   }
 
+  const enrolled = new Set(data.enrolments.map((e) => e.studentId))
+  if (data.students.some((s) => !enrolled.has(s.id))) throw new Error('A student has no batch')
+
   const students = new Set(data.students.map((s) => s.id))
   const batches = new Set(data.batches.map((b) => b.id))
   const sessions = new Set(data.sessions.map((s) => s.id))
   const known = (what: string, ok: boolean) => { if (!ok) throw new Error(`${what} points to a missing record`) }
   for (const e of data.enrolments) known('An enrolment', students.has(e.studentId) && batches.has(e.batchId))
-  for (const s of data.sessions) known('A class', batches.has(s.batchId))
+  for (const s of data.sessions) known('A class', batches.has(s.batchId) && s.id === sessionId(s.batchId, s.date))
   for (const t of data.terms) known('A term', students.has(t.studentId))
   for (const p of data.payments) known('A payment', students.has(p.studentId))
   for (const a of data.attendance) known('Attendance', students.has(a.studentId) && sessions.has(a.sessionId))

@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { MonthNav } from '../components/MonthNav'
 import { ScreenShell } from '../components/Shell'
 import { batchName, longDate, plural, rupees, shortDate } from '../format'
@@ -31,6 +32,7 @@ export function Fees() {
     </>}>
       <div className="row" style={{ marginBottom: 14 }}>
         {FILTERS.map(([key, label]) => <button key={key} className={view.feeFilter === key ? 'main' : ''} aria-pressed={view.feeFilter === key} onClick={() => setView({ feeFilter: key })}>{label}</button>)}
+        <span className="sp" /><Link className="btn" to="/summary">Summary</Link>
       </div>
       <section>
         {list.map(({ s, l }) => (

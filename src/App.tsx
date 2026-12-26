@@ -8,6 +8,7 @@ import { Batches } from './screens/Batches'
 import { Fees } from './screens/Fees'
 import { Rules } from './screens/Rules'
 import { Students } from './screens/Students'
+import { Summary } from './screens/Summary'
 import { Today } from './screens/Today'
 import { DEMO_TODAY, realToday } from './state/clock'
 import { AppContext, type App as AppState, type Dialog, type View } from './state/context'
@@ -75,6 +76,7 @@ export function App({ store, backups, reset }: { store: Store; backups: BackupLo
         <Route path="/today" element={<Today />} />
         <Route path="/students" element={<Students />} />
         <Route path="/fees" element={<Fees />} />
+        <Route path="/summary" element={<Summary />} />
         <Route path="/batches" element={<Batches />} />
         <Route path="/rules" element={<Rules />} />
         <Route path="*" element={<Navigate to="/today" replace />} />

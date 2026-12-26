@@ -39,7 +39,7 @@ export function Fees() {
             <span style={{ textAlign: 'right' }}><b className="big" style={{ fontSize: 24, fontWeight: 850 }}>{rupees(l.balance || l.received || l.total)}</b>
               <small>{status(s.id, l)}</small>{l.balance > 0 && l.opening > 0 && <small>{rupees(l.opening)} from earlier</small>}</span>
             {l.balance > 0 && live && <span className="row flat">
-              <button aria-label={`Remind ${s.name}`} onClick={() => show({ type: 'message', title: 'Fee reminder', text: feeReminder(s, l) })}>Remind</button>
+              <button aria-label={`Remind ${s.name}`} onClick={() => show({ type: 'message', title: 'Fee reminder', text: feeReminder(s, l), to: [s.id] })}>Remind</button>
               <button className="main" aria-label={`Record payment from ${s.name}`} onClick={() => show({ type: 'pay', id: s.id })}>Record</button>
             </span>}
           </div>

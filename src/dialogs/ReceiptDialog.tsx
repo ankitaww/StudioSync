@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { CopyText } from '../components/CopyText'
 import { Modal } from '../components/Modal'
+import { WhatsAppLink } from '../components/WhatsAppLink'
 import { downloadBlob } from '../files'
 import { receiptImage, receiptOf, receiptText } from '../receipt'
 import { setInstituteName } from '../rules'
@@ -62,7 +63,7 @@ export function ReceiptDialog({ paymentId }: { paymentId: string }) {
           <button className={canShare ? '' : 'main'} disabled={!image} onClick={() => image && downloadBlob(image.file.name, image.file)}>Download image</button>
         </div>
         <h3>As a message</h3>
-        <CopyText text={receiptText(receipt)} />
+        <CopyText text={receiptText(receipt)}><WhatsAppLink student={book.student(p.studentId)} text={receiptText(receipt)} /></CopyText>
       </div>}
     </Modal>
   )

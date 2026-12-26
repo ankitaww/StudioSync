@@ -1,12 +1,22 @@
 import { CopyText } from '../components/CopyText'
 import { Modal } from '../components/Modal'
+import { WhatsAppLink } from '../components/WhatsAppLink'
 import { useApp } from '../state/context'
 
-export function MessageDialog({ title, text }: { title: string; text: string }) {
-  const { show } = useApp()
+/** One student gets a button beside Copy. A whole class gets a link each. */
+export function MessageDialog({ title, text, to }: { title: string; text: string; to: string[] }) {
+  const { book, show } = useApp()
+  const students = book.data.students.filter((s) => to.includes(s.id))
+  const [only] = students
   return (
     <Modal title={title} onClose={() => show(null)}>
-      <div className="stk"><CopyText text={text}><span className="mut sp">Copy this, then paste it into WhatsApp.</span></CopyText></div>
+      <div className="stk">
+        <CopyText text={text}>{students.length === 1 && only && <WhatsAppLink student={only} text={text} />}</CopyText>
+        <p className="mut">WhatsApp opens with the message typed in. You press send there.</p>
+        {students.length > 1 && <div><h3 style={{ marginBottom: 8 }}>Parents to tell</h3>
+          {students.map((s) => <div className="kid" key={s.id} style={{ flexWrap: 'wrap' }}><span className="n" style={{ minWidth: 100 }}><b>{s.name}</b></span><WhatsAppLink student={s} text={text} /></div>)}
+        </div>}
+      </div>
     </Modal>
   )
 }

@@ -49,7 +49,7 @@ export function StudentDialog({ id, month }: { id: string; month: Month }) {
               {l.ahead > 0 && <small className="mut" style={{ display: 'block' }}>{rupees(l.ahead)} paid ahead for next month</small>}
             </span>
             {l.balance === 0 ? <span className="tag">Paid</span> : live ? <>
-              <button onClick={() => show({ type: 'message', title: 'Fee reminder', text: feeReminder(s, l) })}>Remind</button>
+              <button onClick={() => show({ type: 'message', title: 'Fee reminder', text: feeReminder(s, l), to: [id] })}>Remind</button>
               <button className="main" onClick={() => show({ type: 'pay', id })}>Record {rupees(l.balance)}</button>
             </> : <span className="red">{rupees(l.balance)} due</span>}
           </div>

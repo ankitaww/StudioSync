@@ -8,7 +8,7 @@ export type Dialog =
   | { type: 'pay'; id: string }
   | { type: 'correct'; paymentId: string }
   | { type: 'receipt'; paymentId: string }
-  | { type: 'message'; title: string; text: string }
+  | { type: 'message'; title: string; text: string; to: string[] }
   | { type: 'addStudent' }
   | { type: 'addBatch' }
   | { type: 'addHoliday' }

@@ -62,3 +62,4 @@ button.kid:disabled{opacity:1}
 .cols>.stk{align-content:start}
 @media(min-width:900px){nav a{flex:none;padding:10px 16px}}
 .narrow{max-width:626px}.void{text-decoration:line-through}
+.btn{display:inline-grid;place-items:center;min-height:44px;padding:8px 16px;border:2px solid var(--ink);color:inherit;font-weight:650;text-decoration:none}

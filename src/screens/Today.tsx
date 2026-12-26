@@ -77,7 +77,7 @@ function ClassCard({ batch: b }: { batch: Batch }) {
                   <span className="n"><b>{s.name}</b><small>{at >= l.entitlement ? `Free class, ${l.entitlement} already done` : `Class ${at + 1} of ${l.entitlement}`}{due ? `, ${rupees(due)} due` : ''}</small></span>
                   <span className="tag">{future ? 'Expected' : away ? 'Absent' : unknown.includes(s) ? 'Not marked' : 'Present'}</span>
                 </button>
-                {away && marked && <button aria-label={`Message about ${s.name}`} onClick={() => show({ type: 'message', title: 'Absence message', text: absence(s, day, book.ledger(s.id).credits.length > 0) })}>Message</button>}
+                {away && marked && <button aria-label={`Message about ${s.name}`} onClick={() => show({ type: 'message', title: 'Absence message', text: absence(s, day, book.ledger(s.id).credits.length > 0), to: [s.id] })}>Message</button>}
               </div>
             )
           })}
@@ -106,7 +106,7 @@ function ClassCard({ batch: b }: { batch: Batch }) {
           <div className="row">
             {!future && <button className="main" disabled={marked} onClick={() => act(absent.length ? `Saved. ${absent.length} absent` : 'Saved. Everyone was present', (d, today) => saveAttendance(d, today, b.id, day))}>{marked ? 'Attendance saved' : 'Save attendance'}</button>}
             {!marked && <button onClick={() => {
-              if (act('Class cancelled', (d) => setCancelled(d, b.id, day, true))) show({ type: 'message', title: 'Tell the batch', text: cancelled(b, day, book.settings.classCount) })
+              if (act('Class cancelled', (d) => setCancelled(d, b.id, day, true))) show({ type: 'message', title: 'Tell the batch', text: cancelled(b, day, book.settings.classCount), to: [...roster, ...visitors].map((s) => s.id) })
             }}>Cancel this class</button>}
           </div>
         </div>

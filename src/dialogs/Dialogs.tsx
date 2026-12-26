@@ -22,7 +22,7 @@ export function Dialogs() {
     case 'pay': return <PaymentDialog id={dialog.id} />
     case 'correct': return <CorrectPayment paymentId={dialog.paymentId} />
     case 'receipt': return <ReceiptDialog key={dialog.paymentId} paymentId={dialog.paymentId} />
-    case 'message': return <MessageDialog title={dialog.title} text={dialog.text} />
+    case 'message': return <MessageDialog title={dialog.title} text={dialog.text} to={dialog.to} />
     case 'addStudent': return <AddStudent />
     case 'addBatch': return <AddBatch />
     case 'addHoliday': return <AddHoliday />

@@ -36,7 +36,7 @@ export async function createStore(repo: Repository, start: ISODate, fresh: () =>
   }
   const save = (changes: Changes) => {
     if (isEmpty(changes)) return
-    queue = queue.then(() => repo.commit(changes)).catch((e: unknown) => reload(`Not saved. ${message(e)}`)).catch((e: unknown) => say(`Not saved. ${message(e)}`))
+    queue = queue.then(async () => { await repo.commit(changes) }).catch((e: unknown) => reload(`Not saved. ${message(e)}`)).catch((e: unknown) => say(`Not saved. ${message(e)}`))
   }
   const moveTo = (data: StudioData, today: ISODate) => {
     const before = snapshot.book.data

@@ -17,8 +17,8 @@ export const TABLES = Object.keys(KEYS) as Table[]
 /** Nothing recorded yet, whatever the settings say. */
 export const isBlank = (data: StudioData) => TABLES.every((t) => data[t].length === 0)
 
-type Row = StudioData[Table][number]
-const keyOf = (table: Table) => KEYS[table] as (row: Row) => string
+export type Row = StudioData[Table][number]
+export const keyOf = (table: Table) => KEYS[table] as (row: Row) => string
 
 /** Rows to write and remove, table by table. A database can run one of these as a transaction. */
 export interface Changes {
@@ -26,7 +26,13 @@ export interface Changes {
   tables: { table: Table; upsert: Row[]; remove: string[] }[]
 }
 
-const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
+/** Same content, whatever order the fields are in: a database hands them back in its own order. */
+export function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b || Array.isArray(a) !== Array.isArray(b)) return false
+  const keys = Object.keys(a)
+  return keys.length === Object.keys(b).length && keys.every((k) => k in b && same((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
+}
 
 export function diff(from: StudioData, to: StudioData): Changes {
   const changes: Changes = { tables: [] }
@@ -44,6 +50,18 @@ export function diff(from: StudioData, to: StudioData): Changes {
 }
 export const isEmpty = (c: Changes) => !c.settings && c.tables.length === 0
 
+/** Applies saved changes with the receipt numbers they were given. */
+export function applySaved(data: StudioData, changes: Changes, receipts: Receipts): StudioData {
+  const old = new Map(data.payments.map((p) => [p.id, p.receiptNo]))
+  const next = applyChanges(data, changes)
+  const payments = next.payments.map((p) => {
+    const receiptNo = old.get(p.id) ?? receipts[p.id] ?? p.receiptNo
+    return receiptNo === p.receiptNo ? p : { ...p, receiptNo }
+  })
+  const nextReceiptNo = Math.max(data.settings.nextReceiptNo, ...Object.values(receipts).map((n) => n + 1))
+  return { ...next, payments, settings: { ...next.settings, nextReceiptNo } }
+}
+
 export function applyChanges(data: StudioData, changes: Changes): StudioData {
   const next = { ...data, settings: changes.settings ?? data.settings }
   for (const { table, upsert, remove } of changes.tables) {
@@ -60,12 +78,24 @@ export function applyChanges(data: StudioData, changes: Changes): StudioData {
   return next
 }
 
+/** Someone else saved first, so a change was refused. Load again before retrying. */
+export class StaleError extends Error {}
+/** No answer. A save may or may not have gone through. */
+export class UnreachableError extends Error {}
+
+/** The receipt number each new payment was given, by payment id. */
+export type Receipts = Record<string, number>
+
 /** Where the records live. Swap this for a database without touching the rules or screens. */
 export interface Repository {
   /** null when nothing has been saved yet. */
   load(): Promise<StudioData | null>
-  /** All or nothing. Rejects if the result would break a rule in `validate`. */
-  commit(changes: Changes): Promise<void>
+  /**
+   * All or nothing. Rejects if the result would break a rule in `validate`, or with a StaleError if the
+   * records have changed since they were last loaded here. Gives new payments their receipt numbers,
+   * whatever number they came with, and never changes the number of an old one.
+   */
+  commit(changes: Changes): Promise<Receipts>
   replace(data: StudioData): Promise<void>
   /** Called when the records were changed somewhere else. */
   subscribe(onChange: () => void): () => void

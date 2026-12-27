@@ -1,4 +1,4 @@
-import { createBook, daysIn, sessionId, settle, type Level, type StudioData } from '../rules'
+import { createBook, daysIn, FROM_THE_START, sessionId, settle, type Level, type StudioData } from '../rules'
 import { emptyData } from './empty'
 
 /** The prototype's made-up students, as they stand on this date. */
@@ -27,20 +27,23 @@ export function seed(): StudioData {
   data.holidays = [{ date: '2027-01-14', name: 'Festival break' }, { date: '2027-01-26', name: 'Republic Day' }]
   BATCHES.forEach(([level, days, time, seats, names], i) => {
     const batchId = `b${i + 1}`
-    data.batches.push({ id: batchId, level, days, time, seats })
+    data.batches.push({ id: batchId, level, schedules: [{ from: FROM_THE_START, days }], time, seats })
     for (const name of names.split(',')) {
       const n = data.students.length + 1
       const id = `s${n}`
       const late = name === 'Nila S'
       const joinDate = late ? '2027-01-11' : '2026-08-01'
-      data.students.push({ id, name, phone: `555 01${String(n).padStart(2, '0')}`, joinDate })
+      data.students.push({ id, name, phone: `555 01${String(n).padStart(2, '0')}`, joinDate, openingBalance: 0 })
       data.enrolments.push({ id: `e${n}`, studentId: id, batchId, startDate: joinDate, endDate: null })
       if (!UNPAID.includes(name)) data.payments.push({
         id: `p${n}`, studentId: id, amount: HALF_PAID.includes(name) ? 1500 : late ? 2250 : 3000,
         mode: PAID_CASH.includes(name) ? 'Cash' : 'UPI', paidOn: late ? '2027-01-11' : `2027-01-0${(n % 6) + 1}`,
+        receiptNo: 0, voidedOn: null, voidReason: '',
       })
     }
   })
+  ;[...data.payments].sort((a, b) => (a.paidOn < b.paidOn ? -1 : a.paidOn > b.paidOn ? 1 : 0)).forEach((p, i) => { p.receiptNo = i + 1 })
+  data.settings.nextReceiptNo = data.payments.length + 1
   const idOf = (name: string) => data.students.find((s) => s.name === name)!.id
   const book = createBook(data, SEED_TODAY)
   for (const date of daysIn('2027-01').filter((d) => d <= SEED_TODAY)) {

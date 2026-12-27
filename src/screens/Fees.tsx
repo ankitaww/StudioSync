@@ -1,8 +1,9 @@
+import { Link } from 'react-router'
 import { MonthNav } from '../components/MonthNav'
 import { ScreenShell } from '../components/Shell'
 import { batchName, longDate, plural, rupees, shortDate } from '../format'
 import { feeReminder } from '../messages'
-import { DAY_LONG, monthName, monthOf, weekday, type Ledger } from '../rules'
+import { byPaidOn, counts, DAY_LONG, monthName, monthOf, weekday, type Ledger } from '../rules'
 import { useApp } from '../state/context'
 
 const FILTERS = [['due', 'Due'], ['paid', 'Paid'], ['all', 'All']] as const
@@ -19,7 +20,7 @@ export function Fees() {
     .sort((a, b) => b.l.balance - a.l.balance || a.s.name.localeCompare(b.s.name))
   const status = (id: string, l: Ledger) => {
     if (l.balance) return l.received ? `${rupees(l.received)} paid so far` : live ? 'Nothing paid yet' : 'Nothing paid'
-    const last = book.data.payments.filter((p) => p.studentId === id && monthOf(p.paidOn) <= month).sort((a, b) => (a.paidOn <= b.paidOn ? -1 : 1)).at(-1)
+    const last = book.data.payments.filter((p) => p.studentId === id && counts(p) && monthOf(p.paidOn) <= month).sort(byPaidOn).at(-1)
     return last ? `Paid ${shortDate(last.paidOn)}, ${last.mode}` : 'Nothing to pay'
   }
   return (
@@ -31,15 +32,16 @@ export function Fees() {
     </>}>
       <div className="row" style={{ marginBottom: 14 }}>
         {FILTERS.map(([key, label]) => <button key={key} className={view.feeFilter === key ? 'main' : ''} aria-pressed={view.feeFilter === key} onClick={() => setView({ feeFilter: key })}>{label}</button>)}
+        <span className="sp" /><Link className="btn" to="/summary">Summary</Link>
       </div>
       <section>
         {list.map(({ s, l }) => (
           <div className="kid" key={s.id} style={{ flexWrap: 'wrap' }}>
-            <span className="n" style={{ minWidth: 150 }}><b>{s.name}</b><small>{batchName(book.currentBatch(s.id))}</small></span>
+            <span className="n" style={{ minWidth: 150 }}><b>{s.name}</b><small>{batchName(book.currentBatch(s.id), book.today)}</small></span>
             <span style={{ textAlign: 'right' }}><b className="big" style={{ fontSize: 24, fontWeight: 850 }}>{rupees(l.balance || l.received || l.total)}</b>
               <small>{status(s.id, l)}</small>{l.balance > 0 && l.opening > 0 && <small>{rupees(l.opening)} from earlier</small>}</span>
             {l.balance > 0 && live && <span className="row flat">
-              <button aria-label={`Remind ${s.name}`} onClick={() => show({ type: 'message', title: 'Fee reminder', text: feeReminder(s, l) })}>Remind</button>
+              <button aria-label={`Remind ${s.name}`} onClick={() => show({ type: 'message', title: 'Fee reminder', text: feeReminder(s, l), to: [s.id] })}>Remind</button>
               <button className="main" aria-label={`Record payment from ${s.name}`} onClick={() => show({ type: 'pay', id: s.id })}>Record</button>
             </span>}
           </div>

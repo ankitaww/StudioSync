@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router'
+import { backupName, makeBackup, type Backup } from './data/backup'
 import { Dialogs } from './dialogs/Dialogs'
-import { createBook, monthOf } from './rules'
+import { downloadText } from './files'
+import { createBook, monthOf, type ISODate } from './rules'
 import { Batches } from './screens/Batches'
 import { Fees } from './screens/Fees'
 import { Rules } from './screens/Rules'
 import { Students } from './screens/Students'
+import { Summary } from './screens/Summary'
 import { Today } from './screens/Today'
 import { DEMO_TODAY, realToday } from './state/clock'
 import { AppContext, type App as AppState, type Dialog, type View } from './state/context'
@@ -16,7 +19,11 @@ const startView = (book: ReturnType<typeof createBook>): View => ({
   billMonth: book.currentMonth, planMonth: book.currentMonth,
 })
 
-export function App({ store, reset }: { store: Store; reset?: () => Promise<void> }) {
+/** Remembers when a backup was made, apart from the records so that undo and restore don't touch it. */
+export interface BackupLog { get: () => ISODate | null; set: (date: ISODate) => void }
+
+export function App({ store, backups, reset }: { store: Store; backups: BackupLog; reset?: () => Promise<void> }) {
+  const [lastBackup, setLastBackup] = useState(backups.get)
   const [view, patchView] = useState(() => startView(store.get().book))
   const [dialog, show] = useState<Dialog | null>(null)
   const setView = useCallback((patch: Partial<View>) => patchView((v) => ({ ...v, ...patch })), [])
@@ -48,15 +55,28 @@ export function App({ store, reset }: { store: Store; reset?: () => Promise<void
   }, [store])
 
   const app = useMemo((): AppState => ({
-    store, view, setView, dialog, show,
+    store, view, setView, dialog, show, lastBackup,
+    downloadBackup: () => {
+      const { data, today } = store.get().book
+      downloadText(backupName(today), JSON.stringify(makeBackup(data, today, DEMO_TODAY !== null)), 'application/json')
+      backups.set(today)
+      setLastBackup(today)
+    },
+    restore: async (backup: Backup) => {
+      await store.replace(backup.data, 'Records restored')
+      backups.set(backup.exportedOn)
+      setLastBackup(backup.exportedOn)
+      patchView(startView(store.get().book))
+    },
     reset: reset && (() => void reset().then(() => patchView(startView(store.get().book)))),
-  }), [store, view, setView, dialog, reset])
+  }), [store, view, setView, dialog, reset, lastBackup, backups])
   return (
     <AppContext value={app}>
       <Routes>
         <Route path="/today" element={<Today />} />
         <Route path="/students" element={<Students />} />
         <Route path="/fees" element={<Fees />} />
+        <Route path="/summary" element={<Summary />} />
         <Route path="/batches" element={<Batches />} />
         <Route path="/rules" element={<Rules />} />
         <Route path="*" element={<Navigate to="/today" replace />} />

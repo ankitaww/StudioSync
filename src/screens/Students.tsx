@@ -24,9 +24,10 @@ export function Students() {
         <input type="search" placeholder="Search by name" aria-label="Search by name" value={view.search} onChange={(e) => setView({ search: e.target.value })} />
         <select aria-label="Batch" value={view.batchFilter} onChange={(e) => setView({ batchFilter: e.target.value })}>
           <option value="">All batches</option>
-          {book.data.batches.map((b) => <option key={b.id} value={b.id}>{batchName(b)}</option>)}
+          {book.data.batches.map((b) => <option key={b.id} value={b.id}>{batchName(b, book.today)}</option>)}
         </select>
         <button className="main" onClick={() => show({ type: 'addStudent' })}>Add student</button>
+        <button onClick={() => show({ type: 'import' })}>Import</button>
       </div>
       <p className="mut" style={{ fontSize: 14 }}>Each strip is one term: solid came, red missed, grey to come, dashed lost to a holiday.</p>
       <section>
@@ -35,7 +36,7 @@ export function Students() {
           const left = book.leftOn(s.id)
           return (
             <button className="kid" key={s.id} onClick={() => show({ type: 'student', id: s.id, month })}>
-              <span className="n"><b>{s.name}</b><small>{batchName(book.currentBatch(s.id))}</small>
+              <span className="n"><b>{s.name}</b><small>{batchName(book.currentBatch(s.id), book.today)}</small>
                 <small>{left && book.hasLeft(s.id, month) ? `Left ${shortDate(left)}, ` : ''}{l.entitlement ? `${l.done} of ${l.entitlement} classes` : `Joins ${shortDate(s.joinDate)}`}{l.credits.length ? `, ${l.credits.length} to make up` : ''}</small></span>
               <TermStrip ledger={l} />
               <span className="fee">{l.balance ? <span className="red">{rupees(l.balance)} due</span> : l.entitlement ? 'Paid' : ''}</span>

@@ -5,7 +5,7 @@ import { addDays, addVisit, DAY_SHORT, dayOfMonth, firstDay, markLeft, monthName
 import { useApp } from '../state/context'
 
 const STATUS: Record<SlotStatus, string> = { present: 'Came', absent: 'Missed', next: 'To come', unmarked: 'Not marked' }
-const GAP: Record<GapReason, string> = { holiday: 'Lost to a holiday', cancelled: 'Class cancelled', joined: 'Before joining' }
+const GAP: Record<GapReason, string> = { holiday: 'Lost to a holiday', cancelled: 'Class cancelled', joined: 'Before joining', timetable: 'Timetable changed' }
 
 export function StudentDialog({ id, month }: { id: string; month: Month }) {
   const { book, act, show } = useApp()
@@ -16,12 +16,14 @@ export function StudentDialog({ id, month }: { id: string; month: Month }) {
   const left = book.leftOn(id)
   const active = live && left === null
   const options = active && l.credits.length ? book.makeUpOptions(id, Array.from({ length: 10 }, (_, i) => addDays(book.today, i))).slice(0, 4) : []
+  const payments = book.paymentsOf(id)
   const phone = s.phone || 'no number'
 
   return (
     <Modal title={s.name} onClose={() => show(null)}>
       <div className="stk">
-        <p>{batchName(own)}. Parent: {phone}.{s.joinDate > firstDay(month) && ` ${s.joinDate > book.today ? 'Joins' : 'Joined'} ${shortDate(s.joinDate)}.`}{left && ` Left ${shortDate(left)}.`}</p>
+        <p>{batchName(own, book.today)}. Parent: {phone}.{s.joinDate > firstDay(month) && ` ${s.joinDate > book.today ? 'Joins' : 'Joined'} ${shortDate(s.joinDate)}.`}{left && ` Left ${shortDate(left)}.`}</p>
+        <p><button onClick={() => show({ type: 'editStudent', id })}>Edit details</button></p>
         {l.entitlement > 0 && <div className="term">{Array.from({ length: l.entitlement }, (_, i) => {
           const slot = l.slots[i]
           if (slot) return <div key={i} className={slot.status}><b>{dayOfMonth(slot.date)}</b>{DAY_SHORT[weekday(slot.date)]}<br />{STATUS[slot.status]}</div>
@@ -47,20 +49,32 @@ export function StudentDialog({ id, month }: { id: string; month: Month }) {
               {l.ahead > 0 && <small className="mut" style={{ display: 'block' }}>{rupees(l.ahead)} paid ahead for next month</small>}
             </span>
             {l.balance === 0 ? <span className="tag">Paid</span> : live ? <>
-              <button onClick={() => show({ type: 'message', title: 'Fee reminder', text: feeReminder(s, l) })}>Remind</button>
+              <button onClick={() => show({ type: 'message', title: 'Fee reminder', text: feeReminder(s, l), to: [id] })}>Remind</button>
               <button className="main" onClick={() => show({ type: 'pay', id })}>Record {rupees(l.balance)}</button>
             </> : <span className="red">{rupees(l.balance)} due</span>}
           </div>
         </div>
+        {payments.length > 0 && <div><h3 style={{ marginBottom: 8 }}>Payments</h3>
+          {payments.map((p) => (
+            <div className="kid" key={p.id} style={{ flexWrap: 'wrap' }}>
+              <span className="n" style={{ minWidth: 150 }}><b className={p.voidedOn ? 'void' : ''}>{rupees(p.amount)}, {p.mode}</b><small>{shortDate(p.paidOn)} {p.paidOn.slice(0, 4)}, receipt {p.receiptNo}</small>
+                {p.voidedOn && <small>Voided {shortDate(p.voidedOn)}: {p.voidReason}</small>}</span>
+              {!p.voidedOn && <span className="row flat">
+                <button aria-label={`Receipt ${p.receiptNo}`} onClick={() => show({ type: 'receipt', paymentId: p.id })}>Receipt</button>
+                <button aria-label={`Correct receipt ${p.receiptNo}`} onClick={() => show({ type: 'correct', paymentId: p.id })}>Correct</button>
+              </span>}
+            </div>
+          ))}
+        </div>}
         {active && <label>{s.joinDate > book.today ? 'Batch' : 'Batch, from the next day'}
           <select value={own.id} onChange={(e) => {
             const to = e.target.value
             const from = s.joinDate > book.today ? s.joinDate : addDays(book.today, 1)
-            act(`Moves to ${batchName(book.batch(to))} from ${shortDate(from)}`, (d, today) => switchBatch(d, today, id, to, newId()))
+            act(`Moves to ${batchName(book.batch(to), book.today)} from ${shortDate(from)}`, (d, today) => switchBatch(d, today, id, to, newId()))
           }}>
             {book.data.batches.map((b) => {
               const full = b.id !== own.id && book.isFull(b)
-              return <option key={b.id} value={b.id} disabled={full}>{batchName(b)}{full ? ' (full)' : ''}</option>
+              return <option key={b.id} value={b.id} disabled={full}>{batchName(b, book.today)}{full ? ' (full)' : ''}</option>
             })}
           </select>
         </label>}

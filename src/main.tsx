@@ -14,12 +14,14 @@ const root = createRoot(document.getElementById('root')!)
 async function start() {
   // The sample data has its own key, so it never mixes with real records.
   const seed = import.meta.env.DEV && DEMO_TODAY ? (await import('./data/seed')).seed : null
-  const repo = localRepository(seed ? 'studio-sync-demo-v1' : 'studio-sync-v1')
+  const key = seed ? 'studio-sync-demo-v1' : 'studio-sync-v1'
+  const repo = localRepository(key)
+  const backups = { get: () => localStorage.getItem(`${key}-last-backup`), set: (date: string) => localStorage.setItem(`${key}-last-backup`, date) }
   const today = DEMO_TODAY ?? realToday()
   const store = await createStore(repo, today, seed ?? (() => emptyData(monthOf(today))))
   repo.subscribe(() => void store.reload())
   const reset = seed ? async () => { store.act('Sample data restored', () => seed(), today) } : undefined
-  root.render(<StrictMode><BrowserRouter><App store={store} reset={reset} /></BrowserRouter></StrictMode>)
+  root.render(<StrictMode><BrowserRouter><App store={store} backups={backups} reset={reset} /></BrowserRouter></StrictMode>)
 }
 
 start().catch((e: unknown) => {

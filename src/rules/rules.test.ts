@@ -16,7 +16,7 @@ const look = (name: string, data = seed(), today = T) => at(data, today).ledger(
 const extras = (l: ReturnType<typeof look>) => l.visits.filter((v) => !v.creditKey).length
 const comps = (l: ReturnType<typeof look>) => l.visits.filter((v) => v.creditKey).length
 const absences = (l: ReturnType<typeof look>) => l.slots.filter((s) => s.status === 'absent').length
-const join = (data: StudioData, date: ISODate, batch = 'b1') => addStudent(data, { id: 'new', name: 'New', phone: '', joinDate: date }, batch, 'enew')
+const join = (data: StudioData, date: ISODate, batch = 'b1') => addStudent(data, { id: 'new', name: 'New', phone: '', joinDate: date, openingBalance: 0 }, batch, 'enew')
 
 describe('dates', () => {
   it('uses the date in India', () => {
@@ -228,7 +228,7 @@ describe('make-up options', () => {
 
 describe('unmarked classes', () => {
   it('ignores days before a new batch had students', () => {
-    const data = addBatch(seed(), { id: 'b9', level: 'Beginners', days: [1, 3], time: '07:00', seats: 5 })
+    const data = addBatch(seed(), { id: 'b9', level: 'Beginners', schedules: [{ from: '2000-01-01', days: [1, 3] }], time: '07:00', seats: 5 })
     expect(at(data).unmarkedClasses()).toEqual([])
     expect(at(seed(), '2027-01-19').unmarkedClasses().map((x) => x.batch.id)).toEqual(['b1', 'b2'])
   })

@@ -1,28 +1,30 @@
-import type { StudioData } from '../rules'
-import { applyChanges, TABLES, type Repository } from './repository'
+import { keepReceiptCounter, type StudioData } from '../rules'
+import { DATA_VERSION, migrate, withVersion } from './migrate'
+import { applyChanges, type Repository } from './repository'
 import { validate } from './validate'
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>
 
 export function localRepository(key: string, storage: Store = localStorage): Repository {
-  const read = (): StudioData | null => {
+  const read = () => {
     const text = storage.getItem(key)
-    if (text === null) return null
-    const data = JSON.parse(text) as StudioData
-    if (!data.settings || TABLES.some((t) => !Array.isArray(data[t]))) throw new Error('The saved records are incomplete.')
-    return data
+    return text === null ? null : migrate(JSON.parse(text))
   }
   const write = (data: StudioData) => {
     validate(data)
-    storage.setItem(key, JSON.stringify(data))
+    storage.setItem(key, JSON.stringify(withVersion(data)))
   }
   return {
-    load: async () => read(),
+    load: async () => {
+      const saved = read()
+      if (saved && saved.from < DATA_VERSION) write(saved.data)
+      return saved && saved.data
+    },
     // Applied to what is saved now, so a second tab's changes are not overwritten.
     commit: async (changes) => {
       const saved = read()
       if (!saved) throw new Error('The saved records are missing.')
-      write(applyChanges(saved, changes))
+      write(keepReceiptCounter(applyChanges(saved.data, changes), saved.data.settings.nextReceiptNo))
     },
     replace: async (data) => write(data),
     subscribe: (onChange) => {

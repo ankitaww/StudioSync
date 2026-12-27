@@ -13,7 +13,10 @@ const without = (rows: Attendance[], sid: string, studentId: string) => rows.fil
 
 export function toggleAbsent(data: StudioData, batchId: string, date: ISODate, studentId: string): StudioData {
   const sid = sessionId(batchId, date)
-  const absent = data.attendance.some((a) => a.sessionId === sid && a.studentId === studentId && a.status === 'absent')
+  const known = data.attendance.find((a) => a.sessionId === sid && a.studentId === studentId)
+  // In a class saved without them, the first tap records that they came.
+  const unknown = !known && data.sessions.some((s) => s.id === sid && s.marked)
+  const absent = unknown || known?.status === 'absent'
   const row: Attendance = { sessionId: sid, studentId, kind: 'regular', status: absent ? 'present' : 'absent', creditKey: null }
   const next = editSession(data, batchId, date, {})
   return { ...next, attendance: [...without(next.attendance, sid, studentId), row] }
@@ -52,7 +55,15 @@ export const addStudent = (data: StudioData, student: Student, batchId: string, 
 })
 
 export const addPayment = (data: StudioData, id: string, studentId: string, amount: number, mode: PaymentMode, paidOn: ISODate): StudioData =>
-  ({ ...data, payments: [...data.payments, { id, studentId, amount: Math.round(amount), mode, paidOn }] })
+  ({
+    ...data,
+    settings: { ...data.settings, nextReceiptNo: data.settings.nextReceiptNo + 1 },
+    payments: [...data.payments, { id, studentId, amount: Math.round(amount), mode, paidOn, receiptNo: data.settings.nextReceiptNo, voidedOn: null, voidReason: '' }],
+  })
+
+export interface NewStudent { student: Student; batchId: string; enrolmentId: string }
+export const importStudents = (data: StudioData, rows: NewStudent[]): StudioData =>
+  rows.reduce((d, r) => addStudent(d, r.student, r.batchId, r.enrolmentId), data)
 
 /** Moves a student from tomorrow, or from their first day if they haven't started. */
 export function switchBatch(data: StudioData, today: ISODate, studentId: string, batchId: string, enrolmentId: string): StudioData {

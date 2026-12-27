@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Modal } from '../components/Modal'
+import { DayPicker } from '../components/DayPicker'
 import { newId } from '../format'
-import { addBatch, DAY_SHORT, WEEK, type Level } from '../rules'
+import { addBatch, FROM_THE_START, type Level } from '../rules'
 import { useApp } from '../state/context'
 
 export function AddBatch() {
@@ -15,18 +16,12 @@ export function AddBatch() {
     e.preventDefault()
     if (days.length < 2) return setError('Pick at least two days, so a month can hold 8 classes.')
     show(null)
-    act('Batch added', (d) => addBatch(d, { id: newId(), level, days: WEEK.filter((x) => days.includes(x)), time, seats: +seats }))
+    act('Batch added', (d) => addBatch(d, { id: newId(), level, schedules: [{ from: FROM_THE_START, days }], time, seats: +seats }))
   }
   return (
     <Modal title="Add a batch" onClose={() => show(null)}>
       <form onSubmit={submit}>
-        <fieldset><legend>Days (two or more)</legend><div className="row">
-          {WEEK.map((d) => (
-            <label key={d} className="row" style={{ gap: 6, minHeight: 44 }}>
-              <input type="checkbox" checked={days.includes(d)} onChange={(e) => setDays(e.target.checked ? [...days, d] : days.filter((x) => x !== d))} />{DAY_SHORT[d]}
-            </label>
-          ))}
-        </div></fieldset>
+        <DayPicker days={days} onChange={setDays} />
         <label>Start time<input type="time" required value={time} onChange={(e) => setTime(e.target.value)} /></label>
         <label>Level<select value={level} onChange={(e) => setLevel(e.target.value as Level)}>{['Beginners', 'Intermediate', 'Advanced'].map((l) => <option key={l}>{l}</option>)}</select></label>
         <label>Seats<input type="number" min="1" max="60" required value={seats} onChange={(e) => setSeats(e.target.value)} /></label>

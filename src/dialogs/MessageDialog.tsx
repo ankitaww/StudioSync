@@ -1,25 +1,21 @@
-import { useRef, useState } from 'react'
+import { CopyText } from '../components/CopyText'
 import { Modal } from '../components/Modal'
+import { WhatsAppLink } from '../components/WhatsAppLink'
 import { useApp } from '../state/context'
 
-export function MessageDialog({ title, text }: { title: string; text: string }) {
-  const { show } = useApp()
-  const note = useRef<HTMLDivElement>(null)
-  const [label, setLabel] = useState('Copy message')
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text)
-      setLabel('Copied')
-    } catch {
-      if (note.current) getSelection()?.selectAllChildren(note.current)
-      setLabel('Selected, copy it now')
-    }
-  }
+/** One student gets a button beside Copy. A whole class gets a link each. */
+export function MessageDialog({ title, text, to }: { title: string; text: string; to: string[] }) {
+  const { book, show } = useApp()
+  const students = book.data.students.filter((s) => to.includes(s.id))
+  const [only] = students
   return (
     <Modal title={title} onClose={() => show(null)}>
       <div className="stk">
-        <div className="note" ref={note}>{text}</div>
-        <div className="row"><button className="main" onClick={copy}>{label}</button><span className="mut sp">Copy this, then paste it into WhatsApp.</span></div>
+        <CopyText text={text}>{students.length === 1 && only && <WhatsAppLink student={only} text={text} />}</CopyText>
+        <p className="mut">WhatsApp opens with the message typed in. You press send there.</p>
+        {students.length > 1 && <div><h3 style={{ marginBottom: 8 }}>Parents to tell</h3>
+          {students.map((s) => <div className="kid" key={s.id} style={{ flexWrap: 'wrap' }}><span className="n" style={{ minWidth: 100 }}><b>{s.name}</b></span><WhatsAppLink student={s} text={text} /></div>)}
+        </div>}
       </div>
     </Modal>
   )

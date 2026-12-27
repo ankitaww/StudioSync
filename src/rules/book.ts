@@ -1,10 +1,12 @@
 import { addMonths, daysIn, firstDay, lastDay, maxOf, monthOf, monthRange, weekday } from './dates'
-import type { Attendance, Batch, Enrolment, ISODate, Month, Session, Student, StudioData, Term } from './types'
+import { daysOn, meetsOn } from './schedule'
+import { byPaidOn, counts } from './payments'
+import type { Attendance, Batch, Enrolment, ISODate, Month, Payment, Session, Student, StudioData, Term } from './types'
 
 export type SlotStatus = 'present' | 'absent' | 'unmarked' | 'next'
 /** One held class of the student's own batch. */
 export interface Slot { date: ISODate; batch: Batch; status: SlotStatus; free: boolean }
-export type GapReason = 'holiday' | 'cancelled' | 'joined'
+export type GapReason = 'holiday' | 'cancelled' | 'joined' | 'timetable'
 export interface Visit { sessionId: string; date: ISODate; batch: Batch; marked: boolean; creditKey: string | null }
 /** `from` is the first day the credit can be used. */
 export interface Credit { key: string; from: ISODate }
@@ -69,7 +71,7 @@ export function createBook(data: StudioData, today: ISODate) {
   for (const list of enrolments.values()) list.sort((a, b) => (a.startDate < b.startDate ? -1 : 1))
   const bySession = group(data.attendance, (a) => a.sessionId)
   const visitRows = group(data.attendance.filter((a) => a.kind === 'visit'), (a) => a.studentId)
-  const payments = group(data.payments, (p) => p.studentId)
+  const payments = group(data.payments.filter(counts), (p) => p.studentId)
 
   const need = <T,>(value: T | undefined, what: string): T => {
     if (value === undefined) throw new Error(`Missing ${what}`)
@@ -84,8 +86,8 @@ export function createBook(data: StudioData, today: ISODate) {
   const isHeld = (batchId: string, date: ISODate) => !holidays.has(date) && session(batchId, date).status !== 'cancelled'
   /** Batches timetabled on a date, earliest first, whether or not the class is held. */
   const batchesOn = (date: ISODate) =>
-    data.batches.filter((b) => b.days.includes(weekday(date))).sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0))
-  const scheduledDates = (b: Batch, month: Month) => daysIn(month).filter((d) => b.days.includes(weekday(d)))
+    data.batches.filter((b) => meetsOn(b, date)).sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0))
+  const scheduledDates = (b: Batch, month: Month) => daysIn(month).filter((d) => meetsOn(b, d))
   const heldDates = (b: Batch, month: Month) => scheduledDates(b, month).filter((d) => isHeld(b.id, d))
 
   // --- Who is where ------------------------------------------------------------------
@@ -109,8 +111,10 @@ export function createBook(data: StudioData, today: ISODate) {
   const openSeats = () => data.batches.reduce((sum, b) => sum + Math.max(0, b.seats - size(b.id)), 0)
   const rowsFor = (batchId: string, date: ISODate): Attendance[] => bySession.get(sessionId(batchId, date)) ?? []
   const visitorsAt = (batchId: string, date: ISODate) => rowsFor(batchId, date).filter((a) => a.kind === 'visit').map((a) => student(a.studentId))
-  const isAbsent = (batchId: string, date: ISODate, studentId: string) =>
-    rowsFor(batchId, date).some((a) => a.studentId === studentId && a.kind === 'regular' && a.status === 'absent')
+  /** What was recorded for a student in their own class, if anything. */
+  const recordOf = (batchId: string, date: ISODate, studentId: string) =>
+    rowsFor(batchId, date).find((a) => a.studentId === studentId && a.kind === 'regular')?.status ?? null
+  const isAbsent = (batchId: string, date: ISODate, studentId: string) => recordOf(batchId, date, studentId) === 'absent'
   const freeSeatsAt = (b: Batch, date: ISODate) => b.seats - roster(b.id, date).length - visitorsAt(b.id, date).length
 
   // --- One month of one student ------------------------------------------------------
@@ -132,8 +136,9 @@ export function createBook(data: StudioData, today: ISODate) {
     const dates = daysIn(month).filter((d) => d >= start)
     const midMonth = s.joinDate > firstDay(month)
     // Counted on the timetable, before holidays, so a holiday is made up and not discounted.
-    const firstBatch = batchOnDate(s.id, start)
-    const scheduled = dates.filter((d) => firstBatch.days.includes(weekday(d))).length
+    // The days in force when the month started for them, so changing days later doesn't change the bill.
+    const firstDays = daysOn(batchOnDate(s.id, start), start)
+    const scheduled = dates.filter((d) => firstDays.includes(weekday(d))).length
     const entitlement = midMonth && term.joinRule === 'part' ? Math.min(term.classCount, scheduled) : term.classCount
 
     let onHoliday = 0
@@ -141,16 +146,16 @@ export function createBook(data: StudioData, today: ISODate) {
     const all: Slot[] = []
     for (const date of dates) {
       const b = batchOnDate(s.id, date)
-      if (!b.days.includes(weekday(date))) continue
+      if (!meetsOn(b, date)) continue
       if (holidays.has(date)) { onHoliday++; continue }
       const ses = session(b.id, date)
       if (ses.status === 'cancelled') { cancelled++; continue }
-      const status = ses.marked ? (isAbsent(b.id, date, s.id) ? 'absent' : 'present') : date < today ? 'unmarked' : 'next'
+      const status = ses.marked ? (recordOf(b.id, date, s.id) ?? 'unmarked') : date < today ? 'unmarked' : 'next'
       all.push({ date, batch: b, status, free: all.length >= entitlement })
     }
     // Measured as if they stayed, so leaving mid-month doesn't turn unused classes into credits.
     const gaps = Array.from({ length: Math.max(0, entitlement - all.length) }, (_, i): GapReason =>
-      i < onHoliday ? 'holiday' : i < onHoliday + cancelled ? 'cancelled' : 'joined')
+      i < onHoliday ? 'holiday' : i < onHoliday + cancelled ? 'cancelled' : i < onHoliday + cancelled + entitlement - scheduled ? 'joined' : 'timetable')
     return { month, term, entitlement, slots: left === null ? all : all.filter((x) => x.date <= left), gaps }
   }
 
@@ -211,7 +216,8 @@ export function createBook(data: StudioData, today: ISODate) {
 
     const paid = payments.get(id) ?? []
     const sum = (rows: typeof paid) => rows.reduce((a, p) => a + p.amount, 0)
-    const opening = h.plans.filter((p) => p.month < month).reduce((a, p) => a + chargeOf(p, h.visits), 0) - sum(paid.filter((p) => monthOf(p.paidOn) < month))
+    const owedBefore = live || month >= monthOf(s.joinDate) ? s.openingBalance : 0
+    const opening = owedBefore + h.plans.filter((p) => p.month < month).reduce((a, p) => a + chargeOf(p, h.visits), 0) - sum(paid.filter((p) => monthOf(p.paidOn) < month))
     const received = sum(paid.filter((p) => (live ? monthOf(p.paidOn) >= month : monthOf(p.paidOn) === month)))
     const charge = own ? chargeOf(own, h.visits) : 0
     const total = Math.max(0, opening + charge)
@@ -229,6 +235,16 @@ export function createBook(data: StudioData, today: ISODate) {
     }
     ledgers.set(key, result)
     return result
+  }
+
+  /** All of a student's payments, voided ones included, newest first. */
+  const paymentsOf = (id: string) => data.payments.filter((p) => p.studentId === id).sort((a, b) => byPaidOn(b, a))
+  /** What was left once a payment was in: bills up to its month, less payments up to it. Negative is paid ahead. */
+  function balanceAfter(payment: Payment) {
+    const month = monthOf(payment.paidOn)
+    const h = history(payment.studentId)
+    const billed = h.plans.filter((p) => p.month <= month).reduce((a, p) => a + chargeOf(p, h.visits), 0)
+    return student(payment.studentId).openingBalance + billed - (payments.get(payment.studentId) ?? []).filter((p) => byPaidOn(p, payment) <= 0).reduce((a, p) => a + p.amount, 0)
   }
 
   // --- Lists and totals --------------------------------------------------------------
@@ -251,7 +267,7 @@ export function createBook(data: StudioData, today: ISODate) {
     const list = billedIn(month)
     const ledgersIn = list.map((s) => ledger(s.id, month))
     const ids = new Set(list.map((s) => s.id))
-    const mode = (m: 'UPI' | 'Cash') => data.payments
+    const mode = (m: 'UPI' | 'Cash') => data.payments.filter(counts)
       .filter((p) => ids.has(p.studentId) && p.mode === m && (month >= currentMonth ? monthOf(p.paidOn) >= month : monthOf(p.paidOn) === month))
       .reduce((a, p) => a + p.amount, 0)
     const add = (f: (l: Ledger) => number) => ledgersIn.reduce((a, l) => a + f(l), 0)
@@ -277,8 +293,8 @@ export function createBook(data: StudioData, today: ISODate) {
 
   return {
     data, today, currentMonth, settings, student, batch, holidays, session, isHeld, batchesOn, scheduledDates, heldDates,
-    leftOn, hasLeft, currentBatch, attends, roster, size, isFull, openSeats, visitorsAt, isAbsent, freeSeatsAt, isBilled, termFor,
-    ledger, allVisits: (id: string) => history(id).visits, studentsIn, billedIn, feeTotals, unmarkedClasses, makeUpOptions, nextBill,
+    leftOn, hasLeft, currentBatch, attends, roster, size, isFull, openSeats, visitorsAt, isAbsent, recordOf, enrolmentsOf, freeSeatsAt, isBilled, termFor,
+    paymentsOf, balanceAfter, ledger, allVisits: (id: string) => history(id).visits, studentsIn, billedIn, feeTotals, unmarkedClasses, makeUpOptions, nextBill,
   }
 }
 export type Book = ReturnType<typeof createBook>
@@ -289,7 +305,7 @@ export function quote(data: StudioData, today: ISODate, joinDate: ISODate, batch
   const month = monthOf(joinDate)
   const book = createBook({
     ...data,
-    students: [...data.students, { id, name: '', phone: '', joinDate }],
+    students: [...data.students, { id, name: '', phone: '', joinDate, openingBalance: 0 }],
     enrolments: [...data.enrolments, { id, studentId: id, batchId, startDate: joinDate, endDate: null }],
   }, today)
   const { charge, entitlement, gaps } = book.ledger(id, month)

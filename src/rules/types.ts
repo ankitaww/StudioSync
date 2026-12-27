@@ -18,10 +18,17 @@ export interface Settings {
   billingStartMonth: Month
   /** Months a credit stays usable after the month it was earned. null = never expires. */
   creditExpiryMonths: number | null
+  /** Shown on receipts. */
+  instituteName: string
+  /** Only ever goes up, even through undo and restore. See keepReceiptCounter. */
+  nextReceiptNo: number
 }
-export interface Student { id: string; name: string; phone: string; joinDate: ISODate }
-/** days: 0 = Sunday … 6 = Saturday, two or more. time: 24h HH:MM. */
-export interface Batch { id: string; level: Level; days: number[]; time: string; seats: number }
+/** openingBalance: whole rupees owed from before the app was used. */
+export interface Student { id: string; name: string; phone: string; joinDate: ISODate; openingBalance: number }
+/** The weekdays a batch meets from a date on. days: 0 = Sunday … 6 = Saturday, two or more. */
+export interface Schedule { from: ISODate; days: number[] }
+/** schedules: in date order; each runs until the next one starts. Read them with daysOn. time: 24h HH:MM. */
+export interface Batch { id: string; level: Level; schedules: Schedule[]; time: string; seats: number }
 /** endDate is the last day in the batch. An ended last enrolment means the student has left. */
 export interface Enrolment { id: string; studentId: string; batchId: string; startDate: ISODate; endDate: ISODate | null }
 export interface Holiday { date: ISODate; name: string }
@@ -29,8 +36,14 @@ export interface Holiday { date: ISODate; name: string }
 export interface Session { id: string; batchId: string; date: ISODate; status: 'scheduled' | 'cancelled'; marked: boolean }
 /** The rules a student was billed under in one month, so later rule changes leave it alone. */
 export interface Term { studentId: string; billingMonth: Month; fee: number; classCount: number; extraClassCharge: number; joinRule: JoinRule }
-/** amount: whole rupees. */
-export interface Payment { id: string; studentId: string; amount: number; mode: PaymentMode; paidOn: ISODate }
+/** amount: whole rupees. A voided payment stays on record but counts in no total. */
+export interface Payment {
+  id: string; studentId: string; amount: number; mode: PaymentMode; paidOn: ISODate
+  /** Unique and never reused, so numbers can have gaps. */
+  receiptNo: number
+  voidedOn: ISODate | null
+  voidReason: string
+}
 export interface Attendance {
   sessionId: string
   studentId: string

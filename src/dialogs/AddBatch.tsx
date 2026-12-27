@@ -15,8 +15,8 @@ export function AddBatch() {
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (days.length < 2) return setError('Pick at least two days, so a month can hold 8 classes.')
-    show(null)
-    act('Batch added', (d) => addBatch(d, { id: newId(), level, schedules: [{ from: FROM_THE_START, days }], time, seats: +seats }))
+    const id = newId()
+    if (act('Batch added', (d) => addBatch(d, { id, level, schedules: [{ from: FROM_THE_START, days }], time, seats: +seats }))) show(null)
   }
   return (
     <Modal title="Add a batch" onClose={() => show(null)}>

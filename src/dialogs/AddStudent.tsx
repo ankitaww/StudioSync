@@ -23,8 +23,9 @@ export function AddStudent() {
     e.preventDefault()
     const trimmed = name.trim()
     if (!trimmed) return setName('')
-    show(null)
-    act(`${trimmed} added`, (d) => addStudent(d, { id: newId(), name: trimmed, phone: phone.trim(), joinDate, openingBalance: +owed, openingCredits: +credits }, batchId, newId()))
+    const student = { id: newId(), name: trimmed, phone: phone.trim(), joinDate, openingBalance: +owed, openingCredits: +credits }
+    const enrolmentId = newId()
+    if (act(`${trimmed} added`, (d) => addStudent(d, student, batchId, enrolmentId))) show(null)
   }
   return (
     <Modal title="Add a student" onClose={close}>

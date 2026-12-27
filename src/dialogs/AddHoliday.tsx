@@ -10,9 +10,9 @@ export function AddHoliday() {
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!name.trim()) return setName('')
+    if (!act('Holiday added', (d) => addHoliday(d, date, name.trim()))) return
     show(null)
     setView({ planMonth: monthOf(date) })
-    act('Holiday added', (d) => addHoliday(d, date, name.trim()))
   }
   return (
     <Modal title="Add a holiday" onClose={() => show(null)}>

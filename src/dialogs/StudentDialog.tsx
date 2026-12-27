@@ -70,7 +70,8 @@ export function StudentDialog({ id, month }: { id: string; month: Month }) {
           <select value={own.id} onChange={(e) => {
             const to = e.target.value
             const from = s.joinDate > book.today ? s.joinDate : addDays(book.today, 1)
-            act(`Moves to ${batchName(book.batch(to), book.today)} from ${shortDate(from)}`, (d, today) => switchBatch(d, today, id, to, newId()))
+            const enrolmentId = newId()
+            act(`Moves to ${batchName(book.batch(to), book.today)} from ${shortDate(from)}`, (d, today) => switchBatch(d, today, id, to, enrolmentId))
           }}>
             {book.data.batches.map((b) => {
               const full = b.id !== own.id && book.isFull(b)

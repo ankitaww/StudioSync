@@ -26,7 +26,7 @@ export interface View {
   feeFilter: 'due' | 'paid' | 'all'
   /** Students and Fees: up to the current month. */
   billMonth: Month
-  /** Batches: any month from the billing start. */
+  /** Batches: any month. The screen never goes before the billing start. */
   planMonth: Month
 }
 export interface App {

@@ -25,6 +25,8 @@ const MIGRATIONS: ((data: Raw) => Raw)[] = [
   },
   // 3 → 4: what a student owed before the app was used.
   (data) => ({ ...data, students: rows(data.students).map((s) => ({ ...s, openingBalance: 0 })) }),
+  // 4 → 5: compensation classes a student had left before the app was used.
+  (data) => ({ ...data, students: rows(data.students).map((s) => ({ ...s, openingCredits: 0 })) }),
 ]
 export const DATA_VERSION = MIGRATIONS.length
 

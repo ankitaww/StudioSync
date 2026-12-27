@@ -14,6 +14,8 @@ export const KEYS = {
 
 export type Table = Exclude<keyof StudioData, 'settings'>
 export const TABLES = Object.keys(KEYS) as Table[]
+/** Nothing recorded yet, whatever the settings say. */
+export const isBlank = (data: StudioData) => TABLES.every((t) => data[t].length === 0)
 
 type Row = StudioData[Table][number]
 const keyOf = (table: Table) => KEYS[table] as (row: Row) => string

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ScreenShell } from '../components/Shell'
 import { monthTitle, rupees, shortDate } from '../format'
-import { changeRules, setInstituteName, type JoinRule } from '../rules'
+import { addMonths, billingStartProblem, changeBillingStart, changeRules, maxOf, setInstituteName, type JoinRule } from '../rules'
 import { useApp } from '../state/context'
 
 /** Saves when the field is left or Enter is pressed. A blank or part-rupee entry goes back to what it was. */
@@ -30,6 +30,8 @@ export function Rules() {
     ['part', Math.round((r.termFee * left) / n), `Only for the ${left} classes left, then the full fee from the 1st.`],
     ['full', r.termFee, `The full fee. The ${n - left} classes they can't get this month become compensation classes.`],
   ]
+  const locked = billingStartProblem(book.data)
+  const starts = [...new Set([r.billingStartMonth, book.currentMonth, addMonths(book.currentMonth, 1)])].sort()
   const facts = [
     ['A student misses a class', `It still counts towards the ${n} and gives one compensation class. No refund.`],
     ['The institute cancels, or there’s a holiday', `If the batch falls short of ${n}, the gap becomes compensation classes.`],
@@ -39,11 +41,17 @@ export function Rules() {
     ['A new month starts', 'Unpaid balances and unused compensation classes carry over.'],
   ]
   return (
-    <ScreenShell hero={<><h1>{rupees(r.termFee)} for {n} classes</h1><p className="sub">Change a rule and every bill from {monthTitle(book.currentMonth)} on updates. Earlier bills stay as they were.</p></>}>
+    <ScreenShell hero={<><h1>{rupees(r.termFee)} for {n} classes</h1><p className="sub">Change a rule and every bill from {monthTitle(maxOf(book.currentMonth, r.billingStartMonth))} on updates. Earlier bills stay as they were.</p></>}>
       <div className="cols">
         <section className="stk"><h2 style={{ margin: 0 }}>Fees</h2>
           <RupeeField key={`fee${r.termFee}`} label="Term fee (₹)" value={r.termFee} onSave={(v) => act('Rule updated', (d, today) => changeRules(d, today, { termFee: v }))} />
           <RupeeField key={`extra${r.extraClassCharge}`} label="Charge per extra class (₹)" value={r.extraClassCharge} onSave={(v) => act('Rule updated', (d, today) => changeRules(d, today, { extraClassCharge: v }))} />
+          <label>Billing starts from
+            <select value={r.billingStartMonth} disabled={locked !== null} onChange={(e) => { const month = e.target.value; act(`Billing starts from ${monthTitle(month)}`, (d, today) => changeBillingStart(d, today, month)) }}>
+              {starts.map((m) => <option key={m} value={m}>{monthTitle(m)}</option>)}
+            </select>
+            <small className="mut">{locked ?? 'You can change this until the first payment or marked class.'}</small>
+          </label>
           <fieldset><legend>Someone joins mid-month with {left} classes left. They pay:</legend>
             {joins.map(([key, amount, text]) => (
               <label className="pick" key={key}>

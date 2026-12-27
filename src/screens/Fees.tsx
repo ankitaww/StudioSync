@@ -3,7 +3,7 @@ import { MonthNav } from '../components/MonthNav'
 import { ScreenShell } from '../components/Shell'
 import { batchName, longDate, plural, rupees, shortDate } from '../format'
 import { feeReminder } from '../messages'
-import { byPaidOn, counts, DAY_LONG, monthName, monthOf, weekday, type Ledger } from '../rules'
+import { byPaidOn, counts, DAY_LONG, firstDay, monthName, monthOf, weekday, type Ledger } from '../rules'
 import { useApp } from '../state/context'
 
 const FILTERS = [['due', 'Due'], ['paid', 'Paid'], ['all', 'All']] as const
@@ -46,7 +46,7 @@ export function Fees() {
             </span>}
           </div>
         ))}
-        {!list.length && <p>{!t.total ? 'No fees yet. They show up once students are added.' : view.feeFilter === 'due' ? `No one here. Every ${name} fee is in.` : 'No one here yet.'}</p>}
+        {!list.length && <p>{!t.total ? (book.notStarted ? `Nothing is due. Billing starts on ${longDate(firstDay(book.settings.billingStartMonth))}.` : 'No fees yet. They show up once students are added.') : view.feeFilter === 'due' ? `No one here. Every ${name} fee is in.` : 'No one here yet.'}</p>}
       </section>
       {live && <section><h2>Next billing day: {DAY_LONG[weekday(next.date)]} {longDate(next.date)}</h2>
         <p>{plural(next.count, 'student')} at {rupees(book.settings.termFee)} each comes to {rupees(next.amount)}. {name} balances carry over.</p></section>}

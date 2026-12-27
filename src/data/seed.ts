@@ -33,7 +33,7 @@ export function seed(): StudioData {
       const id = `s${n}`
       const late = name === 'Nila S'
       const joinDate = late ? '2027-01-11' : '2026-08-01'
-      data.students.push({ id, name, phone: `555 01${String(n).padStart(2, '0')}`, joinDate, openingBalance: 0 })
+      data.students.push({ id, name, phone: `555 01${String(n).padStart(2, '0')}`, joinDate, openingBalance: 0, openingCredits: 0 })
       data.enrolments.push({ id: `e${n}`, studentId: id, batchId, startDate: joinDate, endDate: null })
       if (!UNPAID.includes(name)) data.payments.push({
         id: `p${n}`, studentId: id, amount: HALF_PAID.includes(name) ? 1500 : late ? 2250 : 3000,

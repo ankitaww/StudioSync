@@ -2,7 +2,7 @@ import { ScreenShell } from '../components/Shell'
 import { clock, dayList, longDate, plural, rupees, shortDate } from '../format'
 import { absence, cancelled } from '../messages'
 import {
-  addDays, addVisit, DAY_LONG, DAY_SHORT, dayOfMonth, firstDay, maxOf, mondayOf, monthOf, removeVisit, saveAttendance, setCancelled, toggleAbsent, weekday, type Batch,
+  addDays, addVisit, DAY_LONG, DAY_SHORT, dayOfMonth, firstDay, maxOf, minOf, mondayOf, monthOf, removeVisit, saveAttendance, setCancelled, toggleAbsent, weekday, type Batch,
 } from '../rules'
 import { DEMO_TODAY } from '../state/clock'
 import { useApp } from '../state/context'
@@ -11,7 +11,7 @@ function Hero() {
   const { book, view, setView } = useApp()
   const { day } = view
   const monday = mondayOf(day)
-  const start = firstDay(book.settings.billingStartMonth)
+  const start = minOf(firstDay(book.settings.billingStartMonth), book.today)
   const holiday = book.holidays.get(day)
   const count = (d: string) => book.batchesOn(d).filter((b) => book.isHeld(b.id, d)).length
   const go = (d: string) => setView({ day: d, openBatch: book.batchesOn(d)[0]?.id ?? null })
@@ -48,7 +48,9 @@ function ClassCard({ batch: b }: { batch: Batch }) {
   const unknown = marked ? roster.filter((s) => book.recordOf(b.id, day, s.id) === null) : []
   const off = !book.isHeld(b.id, day)
   const future = day > book.today
+  const early = day < firstDay(book.settings.billingStartMonth)
   const open = view.openBatch === b.id
+  const batchDays = dayList(b, day)
   const creditsBy = (id: string) => book.ledger(id).credits.filter((c) => c.from <= day).length
   const others = book.data.students
     .filter((s) => book.attends(s, day) && !roster.includes(s) && !visitors.includes(s))
@@ -59,13 +61,14 @@ function ClassCard({ batch: b }: { batch: Batch }) {
       <div className="row">
         <div className="sp"><div className="big time">{clock(b.time)}</div>{b.level}, {plural(roster.length, 'student')}{visitors.length ? ` and ${plural(visitors.length, 'visitor')}` : ''}</div>
         {off ? <><span className="red">Cancelled</span><button onClick={() => act('Class restored', (d) => setCancelled(d, b.id, day, false))}>Restore</button></> : <>
-          <span className="tag">{marked ? `${roster.length - absent.length - unknown.length + visitors.length} present` : future ? 'Upcoming' : 'Not marked'}</span>
-          <button aria-expanded={open} aria-label={`${open ? 'Close' : future ? 'View' : marked ? 'Edit' : 'Mark'} ${clock(b.time)} class`} onClick={() => setView({ openBatch: open ? null : b.id })}>{open ? 'Close' : future ? 'View' : marked ? 'Edit' : 'Mark'}</button>
+          <span className="tag">{marked ? `${roster.length - absent.length - unknown.length + visitors.length} present` : early ? 'Before billing' : future ? 'Upcoming' : 'Not marked'}</span>
+          <button aria-expanded={open} aria-label={`${open ? 'Close' : future || early ? 'View' : marked ? 'Edit' : 'Mark'} ${clock(b.time)} class`} onClick={() => setView({ openBatch: open ? null : b.id })}>{open ? 'Close' : future || early ? 'View' : marked ? 'Edit' : 'Mark'}</button>
         </>}
       </div>
       {open && !off && (
         <div className="mt">
-          {!future && <p className="mut" style={{ marginBottom: 8 }}>Everyone starts as present. Tap whoever is missing.</p>}
+          {early && <p className="mut" style={{ marginBottom: 8 }}>Billing starts on {longDate(firstDay(book.settings.billingStartMonth))}. Classes can be marked from then.</p>}
+          {!future && !early && <p className="mut" style={{ marginBottom: 8 }}>Everyone starts as present. Tap whoever is missing.</p>}
           {roster.map((s) => {
             const away = absent.includes(s)
             const l = book.ledger(s.id, monthOf(day))
@@ -73,9 +76,9 @@ function ClassCard({ batch: b }: { batch: Batch }) {
             const due = book.ledger(s.id).balance
             return (
               <div className="row flat" key={s.id}>
-                <button className="kid" aria-pressed={away} disabled={future} onClick={() => act('', (d) => toggleAbsent(d, b.id, day, s.id))}>
-                  <span className="n"><b>{s.name}</b><small>{at >= l.entitlement ? `Free class, ${l.entitlement} already done` : `Class ${at + 1} of ${l.entitlement}`}{due ? `, ${rupees(due)} due` : ''}</small></span>
-                  <span className="tag">{future ? 'Expected' : away ? 'Absent' : unknown.includes(s) ? 'Not marked' : 'Present'}</span>
+                <button className="kid" aria-pressed={away} disabled={future || early} onClick={() => act('', (d) => toggleAbsent(d, b.id, day, s.id))}>
+                  <span className="n"><b>{s.name}</b><small>{early ? batchDays : at >= l.entitlement ? `Free class, ${l.entitlement} already done` : `Class ${at + 1} of ${l.entitlement}`}{due ? `, ${rupees(due)} due` : ''}</small></span>
+                  <span className="tag">{future || early ? 'Expected' : away ? 'Absent' : unknown.includes(s) ? 'Not marked' : 'Present'}</span>
                 </button>
                 {away && marked && <button aria-label={`Message about ${s.name}`} onClick={() => show({ type: 'message', title: 'Absence message', text: absence(s, day, book.ledger(s.id).credits.length > 0), to: [s.id] })}>Message</button>}
               </div>
@@ -92,7 +95,7 @@ function ClassCard({ batch: b }: { batch: Batch }) {
               </div>
             )
           })}
-          <div style={{ borderTop: '1px solid var(--line)', padding: '14px 0' }}>
+          {!early && <><div style={{ borderTop: '1px solid var(--line)', padding: '14px 0' }}>
             <label>Add a student from another batch
               <select value="" onChange={(e) => {
                 const id = e.target.value
@@ -108,7 +111,7 @@ function ClassCard({ batch: b }: { batch: Batch }) {
             {!marked && <button onClick={() => {
               if (act('Class cancelled', (d) => setCancelled(d, b.id, day, true))) show({ type: 'message', title: 'Tell the batch', text: cancelled(b, day, book.settings.classCount), to: [...roster, ...visitors].map((s) => s.id) })
             }}>Cancel this class</button>}
-          </div>
+          </div></>}
         </div>
       )}
     </div>

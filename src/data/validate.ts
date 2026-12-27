@@ -1,6 +1,8 @@
 import { firstDay, lastDay, sessionId, type StudioData } from '../rules'
 import { KEYS, TABLES, type Table } from './repository'
 
+export const MAX_OPENING_CREDITS = 99
+
 type Check = (x: unknown) => boolean
 const text: Check = (x) => typeof x === 'string'
 const id: Check = (x) => typeof x === 'string' && x !== ''
@@ -21,7 +23,7 @@ const SETTINGS: { [F in keyof StudioData['settings']]: Check } = {
   instituteName: text, nextReceiptNo: number,
 }
 const FIELDS: { [T in Table]: { [F in keyof StudioData[T][number]]: Check } } = {
-  students: { id, name: id, phone: text, joinDate: date, openingBalance: number },
+  students: { id, name: id, phone: text, joinDate: date, openingBalance: number, openingCredits: number },
   batches: { id, level: oneOf('Beginners', 'Intermediate', 'Advanced'), schedules, time, seats: number },
   enrolments: { id, studentId: id, batchId: id, startDate: date, endDate: orNull(date) },
   holidays: { date, name: text },
@@ -55,7 +57,10 @@ export function validate(data: StudioData): void {
   rupees('Term fee', data.settings.termFee)
   rupees('Extra class charge', data.settings.extraClassCharge)
   if (!Number.isInteger(data.settings.classCount) || data.settings.classCount < 1) throw new Error('A term needs at least one class')
-  for (const s of data.students) rupees('An amount already owed', s.openingBalance)
+  for (const s of data.students) {
+    rupees('An amount already owed', s.openingBalance)
+    if (!Number.isInteger(s.openingCredits) || s.openingCredits < 0 || s.openingCredits > MAX_OPENING_CREDITS) throw new Error(`Compensation classes left must be a whole number up to ${MAX_OPENING_CREDITS}`)
+  }
   for (const p of data.payments) rupees('A payment', p.amount, 1)
   for (const b of data.batches) {
     if (b.schedules.some((s) => new Set(s.days).size < 2)) throw new Error('A batch needs at least two days')

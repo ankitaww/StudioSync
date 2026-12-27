@@ -1,12 +1,12 @@
 import { MonthNav } from '../components/MonthNav'
 import { ScreenShell } from '../components/Shell'
 import { batchName, clock, listDays, plural, shortDate } from '../format'
-import { DAY_SHORT, daysOn, lastDay, monthName, monthOf, nextSchedule, removeHoliday, WEEK } from '../rules'
+import { DAY_SHORT, daysOn, lastDay, maxOf, monthName, monthOf, nextSchedule, removeHoliday, WEEK } from '../rules'
 import { useApp } from '../state/context'
 
 export function Batches() {
   const { book, view, setView, act, show } = useApp()
-  const month = view.planMonth
+  const month = maxOf(view.planMonth, book.settings.billingStartMonth)
   const { batches, holidays } = book.data
   const on = month === book.currentMonth ? book.today : lastDay(month)
   const full = batches.filter(book.isFull).length

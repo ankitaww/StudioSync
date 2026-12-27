@@ -2,9 +2,11 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 import { App } from './App'
-import { emptyData } from './data/empty'
 import { localRepository } from './data/localStorage'
-import { monthOf } from './rules'
+import { isBlank } from './data/repository'
+import { emptyData } from './data/empty'
+import { keepReceiptCounter, monthOf, type StudioData } from './rules'
+import { Start } from './screens/Start'
 import { DEMO_TODAY, realToday } from './state/clock'
 import { createStore } from './state/store'
 import './styles.css'
@@ -18,6 +20,18 @@ async function start() {
   const repo = localRepository(key)
   const backups = { get: () => localStorage.getItem(`${key}-last-backup`), set: (date: string) => localStorage.setItem(`${key}-last-backup`, date) }
   const today = DEMO_TODAY ?? realToday()
+  if (!seed) {
+    const saved = await repo.load()
+    if (!saved || isBlank(saved)) {
+      await new Promise<void>((done) => {
+        const begin = async (data: StudioData) => {
+          await repo.replace(keepReceiptCounter(data, saved?.settings.nextReceiptNo ?? 1))
+          done()
+        }
+        root.render(<StrictMode><Start today={today} saved={saved} onBegin={begin} onRestored={backups.set} /></StrictMode>)
+      })
+    }
+  }
   const store = await createStore(repo, today, seed ?? (() => emptyData(monthOf(today))))
   repo.subscribe(() => void store.reload())
   const reset = seed ? async () => { store.act('Sample data restored', () => seed(), today) } : undefined

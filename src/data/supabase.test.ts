@@ -4,7 +4,8 @@ import { emptyData } from './empty'
 import { applyChanges, diff, StaleError } from './repository'
 import { seed, SEED_TODAY as T } from './seed'
 import { supabaseRepository } from './supabase'
-import { OTHER, OWNER, testDatabase } from './testDatabase'
+import { sample } from './sample'
+import { migrations, withoutLending, OTHER, OWNER, testDatabase } from './testDatabase'
 
 type Db = Awaited<ReturnType<typeof testDatabase>>
 let base: Db
@@ -68,9 +69,9 @@ describe('loading', () => {
 })
 
 describe('who can get in', () => {
-  const TABLES = ['settings', 'students', 'batches', 'enrolments', 'holidays', 'sessions', 'terms', 'payments', 'attendance']
+  const TABLES = ['settings', 'students', 'batches', 'enrolments', 'holidays', 'sessions', 'terms', 'payments', 'attendance', 'items', 'loans', 'loan_returns', 'fines']
   it('lets nobody but the owner read or write anything', async () => {
-    await open()
+    await open(sample())
     for (const t of TABLES) {
       expect((await base.as(OWNER, `select * from public.${t}`)).length).toBeGreaterThan(0)
       expect(await base.as(OTHER, `select * from public.${t}`)).toEqual([])
@@ -172,4 +173,88 @@ describe('saving', () => {
     await repo.commit(diff(now, applyChanges(now, diff(now, none))))
     expect(await repo.load()).toEqual({ ...none, settings: { ...none.settings, nextReceiptNo: 30 } })
   })
+})
+
+describe('items lent', () => {
+  it('load back exactly as saved', async () => {
+    const repo = await open(sample())
+    expect(await repo.load()).toEqual(sample())
+  })
+  it('are checked by the database too', async () => {
+    const repo = await open(sample())
+    const d = (await repo.load())!
+    const loan = d.loans.find((l) => l.id === 'l4')!
+    const good = d.loanReturns.find((r) => r.condition === 'good')!
+    const lost = d.loanReturns.find((r) => r.condition === 'lost')!
+    const row = { id: 'x', loanId: 'l4', quantity: 1, returnedOn: T, condition: 'good' as const, note: '', resolvedOn: null, writtenOff: false }
+    const fine = { id: 'x', returnId: lost.id, amount: 5, chargedOn: T, cancelledOn: null, cancelReason: '' }
+    const bad: Record<string, [Partial<StudioData>, string?]> = {
+      'more than is available': [{ loans: [...d.loans, { ...loan, id: 'x', itemId: 'i3', quantity: 3 }] }, 'aren’t enough of Temple jewellery set'],
+      'fewer owned than out': [{ items: d.items.map((i) => (i.id === 'i4' ? { ...i, quantity: 1 } : i)) }, 'aren’t enough of Ankle bells'],
+      'more back than lent': [{ loanReturns: [...d.loanReturns, { ...row, quantity: 2 }] }, 'More pieces'],
+      'back before it was lent': [{ loanReturns: [...d.loanReturns, { ...row, returnedOn: '2027-01-01' }] }, 'before the item was lent'],
+      'bringing back a lost piece twice over': [{ loanReturns: d.loanReturns.filter((r) => r.id !== good.id), items: d.items.map((i) => (i.id === 'i1' ? { ...i, quantity: 3 } : i)) }, 'aren’t enough'],
+      'due before lent': [{ loans: d.loans.map((l) => (l === loan ? { ...l, dueOn: '2026-01-01' } : l)) }],
+      'nothing lent': [{ loans: [...d.loans, { ...loan, id: 'x', quantity: 0 }] }],
+      'no such item': [{ loans: [...d.loans, { ...loan, id: 'x', itemId: 'none' }] }],
+      'no such student': [{ loans: [...d.loans, { ...loan, id: 'x', studentId: 'none' }] }],
+      'deleting a lent item': [{ items: d.items.filter((i) => i.id !== 'i1') }],
+      'good but fixed': [{ loanReturns: d.loanReturns.map((r) => (r === good ? { ...r, resolvedOn: T } : r)) }],
+      'written off with no date': [{ loanReturns: d.loanReturns.map((r) => (r === lost ? { ...r, writtenOff: true } : r)) }],
+      'fine for a good return': [{ fines: [...d.fines, { ...fine, returnId: good.id }] }, 'damaged or lost'],
+      'two fines': [{ fines: [...d.fines, fine] }, 'already a fine'],
+      'category': [{ items: d.items.map((i, n) => (n ? i : { ...i, category: 'Shoes' as never })) }],
+    }
+    for (const [what, [change, says]] of Object.entries(bad)) await expect(repo.commit(diff(d, { ...d, ...change })), what).rejects.toThrow(says)
+    expect(await repo.load()).toEqual(d)
+  })
+})
+
+describe('updating a live database from version 5', () => {
+  const [first, second, lending] = migrations()
+  const NEW = ['items', 'loans', 'loan_returns', 'fines']
+  /** A database as it was before lending, with records saved by that version of the app. */
+  const live = async () => {
+    const old = await testDatabase([first!, second!])
+    const five = withoutLending(seed())
+    const snake = (row: object) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`), v]))
+    const data = Object.fromEntries(Object.entries(five).map(([k, v]) => [k, Array.isArray(v) ? v.map(snake) : snake(v)]))
+    await old.as(OWNER, 'select public.replace_records(5, null, $1)', [data])
+    return old
+  }
+  it('keeps every record, and takes loans afterwards', async () => {
+    const old = await live()
+    const dump = async () => JSON.stringify(await Promise.all(['students', 'batches', 'enrolments', 'holidays', 'sessions', 'terms', 'payments', 'attendance'].map(async (t) => (await old.db.query(`select * from public.${t} order by position`)).rows)))
+    const before = await dump()
+    // The new app won't open it yet.
+    await expect(supabaseRepository(old.device()).load()).rejects.toThrow('needs updating')
+    await old.apply(lending!)
+    expect(await dump()).toBe(before)
+    const repo = supabaseRepository(old.device())
+    const d = (await repo.load())!
+    expect(d).toEqual(seed())
+    // The app from before is refused, not half saved.
+    await expect(old.as(OWNER, `select public.commit_changes(5, 2, '{"tables":[]}')`)).rejects.toThrow('studio:version')
+    await repo.commit(diff(d, sample()))
+    expect(await repo.load()).toEqual(sample())
+    for (const t of NEW) {
+      expect((await old.as(OWNER, `select * from public.${t}`)).length).toBeGreaterThan(0)
+      expect(await old.as(OTHER, `select * from public.${t}`)).toEqual([])
+      await expect(old.as(null, `select * from public.${t}`)).rejects.toThrow('permission denied')
+      for (const who of [OWNER, OTHER, null]) await expect(old.as(who, `delete from public.${t}`)).rejects.toThrow('permission denied')
+    }
+    for (const f of ["private.write_rows('items', '[]')", "private.remove_rows('items', '{}')", 'private.check_whole()']) for (const who of [OWNER, OTHER]) await expect(old.as(who, `select ${f}`)).rejects.toThrow('permission denied')
+    // Running it twice changes nothing.
+    await expect(old.apply(lending!)).rejects.toThrow('version 5')
+    await old.db.exec('rollback')
+    expect(await repo.load()).toEqual(sample())
+  }, 30_000)
+  it('changes nothing if it fails part way', async () => {
+    const old = await live()
+    await old.db.exec('create table public.fines (id text)')
+    await expect(old.apply(lending!)).rejects.toThrow('fines')
+    await old.db.exec('rollback')
+    expect((await old.db.query("select relname from pg_class where relname in ('items', 'loans', 'loan_returns')")).rows).toEqual([])
+    expect((await old.db.query('select data_version from public.settings')).rows).toEqual([{ data_version: 5 }])
+  }, 30_000)
 })

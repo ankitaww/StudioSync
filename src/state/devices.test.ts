@@ -1,9 +1,10 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { sample } from '../data/sample'
 import { seed, SEED_TODAY as T } from '../data/seed'
 import { supabaseRepository } from '../data/supabase'
 import { OWNER, testDatabase } from '../data/testDatabase'
 import {
-  addStudent, addPayment, changeBillingStart, changeRules, editStudent, recordPayment, saveAttendance, toggleAbsent, type ISODate, type StudioData,
+  addStudent, addPayment, changeBillingStart, changeRules, editStudent, lend, recordPayment, returnPieces, saveAttendance, toggleAbsent, type ISODate, type StudioData,
 } from '../rules'
 import { emptyData } from '../data/empty'
 import { createStore, type Store } from './store'
@@ -145,6 +146,37 @@ describe('two devices', () => {
     await settled(b)
     expect(toast(b)).toContain('a payment is recorded')
     expect(b.get().book.settings.billingStartMonth).toBe('2027-01')
+  })
+  it('lend the last piece at once: one succeeds, the other is told', async () => {
+    const [a, b] = [(await device({ fresh: sample })).store, (await device({ fresh: sample })).store]
+    const take = (s: Store, id: string, studentId: string) => s.act('Lent', (d, today) => lend(d, today, [{ id, itemId: 'i3', studentId, quantity: 2 }], { lentOn: T, dueOn: T, eventName: '' }))
+    expect([take(a, 'x', 's1'), take(b, 'y', 's2')]).toEqual([true, true])
+    await settled(a, b)
+    const told = [a, b].filter((s) => toast(s).includes('Only 0 of Temple jewellery set can be lent now'))
+    expect(told).toHaveLength(1)
+    for (const s of [a, b]) {
+      expect(s.get().book.lending().stock('i3').available).toBe(0)
+      expect(s.get().book.data.loans.filter((l) => l.id === 'x' || l.id === 'y')).toHaveLength(1)
+    }
+  })
+  it('return the same piece at once: it only comes back once', async () => {
+    const [a, b] = [(await device({ fresh: sample })).store, (await device({ fresh: sample })).store]
+    const back = (s: Store, id: string) => s.act('Back', (d, today) => returnPieces(d, today, today, [{ id, loanId: 'l4', quantity: 1, condition: 'good', note: '', fine: null }]))
+    back(a, 'x')
+    back(b, 'y')
+    await settled(a, b)
+    expect([a, b].filter((s) => toast(s).includes('More pieces'))).toHaveLength(1)
+    expect(a.get().book.lending().loan('l4')!.returns).toHaveLength(1)
+  })
+  it('do not undo a return once the other has lent the piece again', async () => {
+    const [a, b] = [(await device({ fresh: sample })).store, (await device({ fresh: sample })).store]
+    a.act('Back', (d, today) => returnPieces(d, today, today, [{ id: 'x', loanId: 'l13', quantity: 1, condition: 'good', note: '', fine: null }]))
+    await settled(a, b)
+    b.act('Lent', (d, today) => lend(d, today, [{ id: 'y', itemId: 'i3', studentId: 's1', quantity: 3 }], { lentOn: T, dueOn: T, eventName: '' }))
+    await settled(a, b)
+    a.undo()
+    await settled(a, b)
+    expect(toast(a)).toContain('Not undone. There aren’t enough of Temple jewellery set')
   })
   it('refuse a restore over records that have just changed', async () => {
     const [a, b] = [(await device({ live: false })).store, (await device({ live: false })).store]

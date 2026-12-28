@@ -1,4 +1,4 @@
-import { firstDay, lastDay, sessionId, type StudioData } from '../rules'
+import { checkLending, firstDay, lastDay, sessionId, type StudioData } from '../rules'
 import { KEYS, TABLES, type Table } from './repository'
 
 export const MAX_OPENING_CREDITS = 99
@@ -31,6 +31,10 @@ const FIELDS: { [T in Table]: { [F in keyof StudioData[T][number]]: Check } } = 
   terms: { studentId: id, billingMonth: month, fee: number, classCount: number, extraClassCharge: number, joinRule: oneOf('part', 'full') },
   payments: { id, studentId: id, amount: number, mode: oneOf('UPI', 'Cash'), paidOn: date, receiptNo: number, voidedOn: orNull(date), voidReason: text },
   attendance: { sessionId: id, studentId: id, kind: oneOf('regular', 'visit'), status: oneOf('present', 'absent'), creditKey: orNull(id) },
+  items: { id, name: id, category: oneOf('Costume', 'Jewellery', 'Other'), quantity: number, note: text, replacementCost: orNull(number), retired: flag },
+  loans: { id, itemId: id, studentId: id, quantity: number, lentOn: date, dueOn: date, eventName: text },
+  loanReturns: { id, loanId: id, quantity: number, returnedOn: date, condition: oneOf('good', 'damaged', 'lost'), note: text, resolvedOn: orNull(date), writtenOff: flag },
+  fines: { id, returnId: id, amount: number, chargedOn: date, cancelledOn: orNull(date), cancelReason: text },
 }
 
 /** The checks a database would hold as constraints. */
@@ -79,5 +83,24 @@ export function validate(data: StudioData): void {
   for (const s of data.sessions) known('A class', batches.has(s.batchId) && s.id === sessionId(s.batchId, s.date))
   for (const t of data.terms) known('A term', students.has(t.studentId))
   for (const p of data.payments) known('A payment', students.has(p.studentId))
+  const items = new Set(data.items.map((i) => i.id))
+  const pieces = (n: number, min: number) => { if (!Number.isSafeInteger(n) || n < min) throw new Error('Pieces must be whole numbers') }
+  for (const i of data.items) {
+    pieces(i.quantity, 0)
+    if (i.replacementCost !== null) rupees('A replacement cost', i.replacementCost, 1)
+  }
+  for (const l of data.loans) {
+    known('A loan', items.has(l.itemId) && students.has(l.studentId))
+    pieces(l.quantity, 1)
+    if (l.dueOn < l.lentOn) throw new Error('An item is due before it was lent')
+  }
+  for (const r of data.loanReturns) {
+    pieces(r.quantity, 1)
+    if (r.resolvedOn !== null && (r.condition === 'good' || r.resolvedOn < r.returnedOn)) throw new Error('A return has a bad date for being put right')
+    if (r.writtenOff && r.resolvedOn === null) throw new Error('A piece written off has no date')
+  }
+  for (const f of data.fines) rupees('A fine', f.amount, 1)
+  unique('fine for one return', data.fines.filter((f) => f.cancelledOn === null).map((f) => f.returnId))
+  checkLending(data)
   for (const a of data.attendance) known('Attendance', students.has(a.studentId) && sessions.has(a.sessionId))
 }

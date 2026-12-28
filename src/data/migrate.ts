@@ -1,5 +1,4 @@
 import type { StudioData } from '../rules'
-import { TABLES } from './repository'
 
 type Raw = Record<string, unknown>
 const rows = (table: unknown) => table as Raw[]
@@ -27,8 +26,14 @@ const MIGRATIONS: ((data: Raw) => Raw)[] = [
   (data) => ({ ...data, students: rows(data.students).map((s) => ({ ...s, openingBalance: 0 })) }),
   // 4 → 5: compensation classes a student had left before the app was used.
   (data) => ({ ...data, students: rows(data.students).map((s) => ({ ...s, openingCredits: 0 })) }),
+  // 5 → 6: items lent to students, and fines for damaged or lost ones.
+  (data) => ({ ...data, items: [], loans: [], loanReturns: [], fines: [] }),
 ]
 export const DATA_VERSION = MIGRATIONS.length
+
+/** The tables each version had, so a missing one is noticed whatever version a file is from. */
+const FIRST = ['students', 'batches', 'enrolments', 'holidays', 'sessions', 'terms', 'payments', 'attendance']
+const tablesAt = (version: number) => (version >= 6 ? [...FIRST, 'items', 'loans', 'loanReturns', 'fines'] : FIRST)
 
 const isObject = (x: unknown): x is Raw => typeof x === 'object' && x !== null && !Array.isArray(x)
 
@@ -38,7 +43,7 @@ export function migrate(saved: unknown): { data: StudioData; from: number } {
   const { version = 0, ...rest } = saved
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 0) throw new Error('The saved records are damaged.')
   if (version > DATA_VERSION) throw new Error('These records come from a newer version of Studio Sync. Update the app by reloading it, then try again.')
-  if (!isObject(rest.settings) || TABLES.some((t) => !Array.isArray(rest[t]) || !(rest[t] as unknown[]).every(isObject))) throw new Error('The saved records are incomplete.')
+  if (!isObject(rest.settings) || tablesAt(version).some((t) => !Array.isArray(rest[t]) || !(rest[t] as unknown[]).every(isObject))) throw new Error('The saved records are incomplete.')
   const data = MIGRATIONS.slice(version).reduce((d, step) => step(d), rest)
   return { data: data as unknown as StudioData, from: version }
 }

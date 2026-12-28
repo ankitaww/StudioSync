@@ -8,7 +8,7 @@ const STATUS: Record<SlotStatus, string> = { present: 'Came', absent: 'Missed', 
 const GAP: Record<GapReason, string> = { holiday: 'Lost to a holiday', cancelled: 'Class cancelled', joined: 'Before joining', timetable: 'Timetable changed' }
 
 export function StudentDialog({ id, month }: { id: string; month: Month }) {
-  const { book, act, show } = useApp()
+  const { book, act, show, unconfirmed } = useApp()
   const s = book.student(id)
   const own = book.currentBatch(id)
   const l = book.ledger(id, month)
@@ -57,9 +57,9 @@ export function StudentDialog({ id, month }: { id: string; month: Month }) {
         {payments.length > 0 && <div><h3 style={{ marginBottom: 8 }}>Payments</h3>
           {payments.map((p) => (
             <div className="kid" key={p.id} style={{ flexWrap: 'wrap' }}>
-              <span className="n" style={{ minWidth: 150 }}><b className={p.voidedOn ? 'void' : ''}>{rupees(p.amount)}, {p.mode}</b><small>{shortDate(p.paidOn)} {p.paidOn.slice(0, 4)}, receipt {p.receiptNo}</small>
+              <span className="n" style={{ minWidth: 150 }}><b className={p.voidedOn ? 'void' : ''}>{rupees(p.amount)}, {p.mode}</b><small>{shortDate(p.paidOn)} {p.paidOn.slice(0, 4)}, {unconfirmed.has(p.id) ? 'saving…' : `receipt ${p.receiptNo}`}</small>
                 {p.voidedOn && <small>Voided {shortDate(p.voidedOn)}: {p.voidReason}</small>}</span>
-              {!p.voidedOn && <span className="row flat">
+              {!p.voidedOn && !unconfirmed.has(p.id) && <span className="row flat">
                 <button aria-label={`Receipt ${p.receiptNo}`} onClick={() => show({ type: 'receipt', paymentId: p.id })}>Receipt</button>
                 <button aria-label={`Correct receipt ${p.receiptNo}`} onClick={() => show({ type: 'correct', paymentId: p.id })}>Correct</button>
               </span>}

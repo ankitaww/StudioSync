@@ -105,6 +105,17 @@ describe('two devices', () => {
     expect(toast(a)).toContain('Not undone')
     expect(a.get().book.student('s1').phone).toBe('222')
   })
+  it('do not save a form that was open while the other changed the same student', async () => {
+    const [a, b] = [(await device()).store, (await device()).store]
+    const seen = b.get().book.data
+    phone(a, '111')
+    await settled(a, b)
+    expect(b.act('Saved', (d) => editStudent(d, 's1', { name: 'Typed', phone: 'old' }), T, seen)).toBe(false)
+    expect(toast(b)).toContain('while the form was open')
+    expect(b.act('Saved', (d) => editStudent(d, 's4', { phone: '444' }), T, seen)).toBe(true)
+    await settled(a, b)
+    expect([a.get().book.student('s1').phone, a.get().book.student('s4').phone]).toEqual(['111', '444'])
+  })
   it('undo a payment without giving its number out again', async () => {
     const [a, b] = [(await device()).store, (await device()).store]
     pay(a, 'pa', 's2')

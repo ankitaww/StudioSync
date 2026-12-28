@@ -208,14 +208,21 @@ export async function createStore(repo: Repository, start: ISODate, fresh: () =>
     return before
   }
 
-  /** Runs a change and saves it. With text, says so and offers undo. Returns false if it was refused. */
-  function act(text: string, change: Change, to = today): boolean {
+  /**
+   * Runs a change and saves it. With text, says so and offers undo. Returns false if it was refused.
+   * `seen` is the records a form was opened on, so it can't write old details over another device's change.
+   */
+  function act(text: string, change: Change, to = today, seen?: StudioData): boolean {
     if (!online) {
       say(OFFLINE)
       return false
     }
     try {
       const from = today
+      if (seen && clashes({ base: seen, own: ownChanges(seen, change(seen, from)) }, screen)) {
+        say('Not saved. Another device changed this while the form was open. Close it and open it again to see the latest.')
+        return false
+      }
       const before = make(change, from, to)
       const after = screen
       const back = diff(after, before)

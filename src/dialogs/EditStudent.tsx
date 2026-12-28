@@ -9,6 +9,7 @@ import { useApp } from '../state/context'
 export function EditStudent({ id }: { id: string }) {
   const { book, act, show } = useApp()
   const s = book.student(id)
+  const [seen] = useState(book.data)
   const [name, setName] = useState(s.name)
   const [phone, setPhone] = useState(s.phone)
   const [joinDate, setJoinDate] = useState(s.joinDate)
@@ -29,7 +30,7 @@ export function EditStudent({ id }: { id: string }) {
     e.preventDefault()
     if (problem) return
     if (!name.trim()) return setName('')
-    const done = act('Details saved', change)
+    const done = act('Details saved', change, book.today, seen)
     if (done) back()
   }
   return (

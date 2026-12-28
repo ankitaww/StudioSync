@@ -1,5 +1,6 @@
 import { createContext, useContext, useSyncExternalStore } from 'react'
 import type { Backup } from '../data/backup'
+import type { Comparison } from '../data/compare'
 import type { ISODate, Month } from '../rules'
 import type { Store } from './store'
 
@@ -38,8 +39,12 @@ export interface App {
   /** The day a backup was last downloaded in this browser. */
   lastBackup: ISODate | null
   downloadBackup: () => void
-  /** Replaces every record with a backup's. Rejects if it can't be saved. */
-  restore: (backup: Backup) => Promise<void>
+  /** Replaces every record with a backup's. Rejects if it can't be saved. Returns how it compares, or null if it couldn't be read back. */
+  restore: (backup: Backup) => Promise<Comparison | null>
+  /** The records are online, rather than in this browser. */
+  keptOnline: boolean
+  /** Returns what went wrong, if anything. */
+  logOut?: () => Promise<string | null>
   /** Dev only: puts the sample data back. */
   reset?: () => void
 }
@@ -48,6 +53,6 @@ export const AppContext = createContext<App | null>(null)
 export function useApp() {
   const app = useContext(AppContext)
   if (!app) throw new Error('useApp needs AppContext')
-  const { book, toast } = useSyncExternalStore(app.store.subscribe, app.store.get)
-  return { ...app, book, toast, act: app.store.act }
+  const { book, toast, online, saving, unconfirmed } = useSyncExternalStore(app.store.subscribe, app.store.get)
+  return { ...app, book, toast, online, saving, unconfirmed, act: app.store.act }
 }

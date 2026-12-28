@@ -5,12 +5,13 @@ import { useApp } from '../state/context'
 
 export function AddHoliday() {
   const { book, act, show, setView } = useApp()
+  const [seen] = useState(book.data)
   const [date, setDate] = useState('')
   const [name, setName] = useState('')
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!name.trim()) return setName('')
-    if (!act('Holiday added', (d) => addHoliday(d, date, name.trim()))) return
+    if (!act('Holiday added', (d) => addHoliday(d, date, name.trim()), book.today, seen)) return
     show(null)
     setView({ planMonth: monthOf(date) })
   }

@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react'
+import { FineAmount } from '../components/FineAmount'
 import { Modal } from '../components/Modal'
 import { lateness } from '../components/StudentItems'
-import { newId, plural, shortDate } from '../format'
-import { addDays, changeDue, returnPieces, type LoanState, type NewReturn } from '../rules'
+import { plural, shortDate } from '../format'
+import { addDays, changeDue, returnPieces, type LoanState } from '../rules'
 import { useApp } from '../state/context'
-
-interface Entry { on: boolean; good: string; damaged: string; lost: string; note: string; damageFine: string; lossFine: string | null }
+import { returnRows, startEntry, type Entry } from './returning'
 
 export function ReturnDialog({ id }: { id: string }) {
   const { book, act, show } = useApp()
@@ -14,10 +14,8 @@ export function ReturnDialog({ id }: { id: string }) {
   const [entries, setEntries] = useState<Record<string, Entry>>({})
   const [returnedOn, setReturnedOn] = useState(book.today)
   const [dueOn, setDueOn] = useState(addDays(book.today, 7))
-  const entry = (l: LoanState): Entry => entries[l.loan.id] ?? { on: false, good: String(l.out), damaged: '0', lost: '0', note: '', damageFine: '', lossFine: null }
+  const entry = (l: LoanState): Entry => entries[l.loan.id] ?? startEntry(l.out)
   const set = (l: LoanState, patch: Partial<Entry>) => setEntries((x) => ({ ...x, [l.loan.id]: { ...entry(l), ...patch } }))
-  /** Starts at the replacement cost until someone types their own. */
-  const lossFine = (l: LoanState, e: Entry) => e.lossFine ?? (l.item.replacementCost && +e.lost > 0 ? String(l.item.replacementCost * +e.lost) : '')
   const problem = (l: LoanState, e: Entry): string => {
     const counts = [e.good, e.damaged, e.lost]
     if (counts.some((n) => !/^\d{1,4}$/.test(n))) return 'Fill in each number.'
@@ -32,13 +30,7 @@ export function ReturnDialog({ id }: { id: string }) {
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (blocked) return
-    const rows = ticked.flatMap((l): NewReturn[] => {
-      const e = entry(l)
-      const part = (quantity: string, condition: NewReturn['condition'], fine: string): NewReturn[] => (+quantity ? [{
-        id: newId(), loanId: l.loan.id, quantity: +quantity, condition, note: condition === 'good' ? '' : e.note, fine: +fine > 0 ? { id: newId(), amount: +fine } : null,
-      }] : [])
-      return [...part(e.good, 'good', ''), ...part(e.damaged, 'damaged', e.damageFine), ...part(e.lost, 'lost', lossFine(l, e))]
-    })
+    const rows = ticked.flatMap((l) => returnRows(l.loan.id, entry(l)))
     const total = rows.reduce((sum, r) => sum + r.quantity, 0)
     if (act(`${plural(total, 'piece')} recorded for ${s.name}`, (d, today) => returnPieces(d, today, returnedOn, rows))) show(null)
   }
@@ -68,8 +60,8 @@ export function ReturnDialog({ id }: { id: string }) {
                   ))}</div>}
                 {wrong && <>
                   <label>What happened, if you want a note<input maxLength={80} value={e.note} onChange={(x) => set(l, { note: x.target.value })} /></label>
-                  {+e.damaged > 0 && <label>Fine for damage (₹)<input type="number" inputMode="numeric" min="0" step="1" value={e.damageFine} onChange={(x) => set(l, { damageFine: x.target.value })} /></label>}
-                  {+e.lost > 0 && <label>Fine for loss (₹)<input type="number" inputMode="numeric" min="0" step="1" value={lossFine(l, e)} onChange={(x) => set(l, { lossFine: x.target.value })} /></label>}
+                  {+e.damaged > 0 && <FineAmount label="Fine for damage (₹)" value={e.damageFine} onChange={(damageFine) => set(l, { damageFine })} cost={l.item.replacementCost} quantity={+e.damaged} />}
+                  {+e.lost > 0 && <FineAmount label="Fine for loss (₹)" value={e.lossFine} onChange={(lossFine) => set(l, { lossFine })} cost={l.item.replacementCost} quantity={+e.lost} />}
                   <p className="mut">Leave a fine blank for none. It’s added to what {s.name} owes, apart from the fee.</p>
                 </>}
                 <p className="red" role="alert">{problem(l, e)}</p>

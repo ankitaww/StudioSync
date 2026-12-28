@@ -12,7 +12,8 @@ import { ItemDialog } from './ItemDialog'
 import { ItemForm } from './ItemForm'
 import { LeavingDialog } from './LeavingDialog'
 import { LendDialog } from './LendDialog'
-import { MessageDialog, MessagesDialog } from './MessageDialog'
+import { LentDialog } from './LentDialog'
+import { MessageDialog } from './MessageDialog'
 import { PutRight } from './PutRight'
 import { PaymentDialog } from './PaymentDialog'
 import { ReceiptDialog } from './ReceiptDialog'
@@ -41,7 +42,7 @@ export function Dialogs() {
     case 'editBatch': return <EditBatch batchId={dialog.batchId} />
     case 'import': return <ImportStudents />
     case 'restore': return <RestoreDialog />
-    case 'messages': return <MessagesDialog title={dialog.title} each={dialog.each} />
+    case 'lent': return <LentDialog loanIds={dialog.loanIds} each={dialog.each} />
     case 'addItem': return <ItemForm />
     case 'editItem': return <ItemForm id={dialog.itemId} />
     case 'item': return <ItemDialog key={dialog.itemId} id={dialog.itemId} />

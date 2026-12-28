@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { FineAmount } from '../components/FineAmount'
 import { Modal } from '../components/Modal'
 import { newId, rupees } from '../format'
 import { cancelFine, chargeFine } from '../rules'
@@ -8,7 +9,7 @@ export function ChargeFine({ returnId, back }: { returnId: string; back: Dialog 
   const { book, act, show } = useApp()
   const r = book.data.loanReturns.find((x) => x.id === returnId)!
   const { item, student } = book.lending().loan(r.loanId)!
-  const [amount, setAmount] = useState(r.condition === 'lost' && item.replacementCost ? String(item.replacementCost * r.quantity) : '')
+  const [amount, setAmount] = useState('')
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const id = newId()
@@ -18,7 +19,7 @@ export function ChargeFine({ returnId, back }: { returnId: string; back: Dialog 
     <Modal title={`Fine for ${student.name}`} onClose={() => show(back)}>
       <form onSubmit={submit}>
         <p>For {r.quantity} × {item.name}, {r.condition}. It’s added to what they owe from today, apart from the fee.</p>
-        <label>Amount (₹)<input type="number" inputMode="numeric" min="1" step="1" required value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+        <FineAmount label="Amount (₹)" required value={amount} onChange={setAmount} cost={item.replacementCost} quantity={r.quantity} />
         <button className="main">Add fine</button>
       </form>
     </Modal>

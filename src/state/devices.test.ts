@@ -7,7 +7,7 @@ import {
   addStudent, addPayment, changeBillingStart, changeRules, editStudent, lend, recordPayment, returnPieces, saveAttendance, toggleAbsent, type ISODate, type StudioData,
 } from '../rules'
 import { emptyData } from '../data/empty'
-import { createStore, type Store } from './store'
+import { createStore, loansAre, type Store } from './store'
 
 let base: Awaited<ReturnType<typeof testDatabase>>
 beforeAll(async () => { base = await testDatabase() }, 30_000)
@@ -158,6 +158,34 @@ describe('two devices', () => {
       expect(s.get().book.lending().stock('i3').available).toBe(0)
       expect(s.get().book.data.loans.filter((l) => l.id === 'x' || l.id === 'y')).toHaveLength(1)
     }
+  })
+  it('only call a loan saved once the database has it, and keep the reason if it is refused', async () => {
+    const [a, b] = [(await device({ fresh: sample, live: false })).store, (await device({ fresh: sample, live: false })).store]
+    const take = (s: Store, id: string) => s.act('Lent', (d, today) => lend(d, today, [{ id, itemId: 'i3', studentId: 's1', quantity: 2 }], { lentOn: T, dueOn: T, eventName: '' }))
+    const seen: string[] = []
+    a.subscribe(() => seen.push(loansAre(['x'], a.get())))
+    take(a, 'x')
+    expect(loansAre(['x'], a.get())).toBe('saving')
+    await settled(a)
+    expect(loansAre(['x'], a.get())).toBe('saved')
+    expect(seen).not.toContain('gone')
+    // B still thinks two are free.
+    const states: string[] = []
+    b.subscribe(() => states.push(loansAre(['y'], b.get())))
+    take(b, 'y')
+    expect(loansAre(['y'], b.get())).toBe('saving')
+    await settled(b)
+    expect(loansAre(['y'], b.get())).toBe('gone')
+    expect(states).not.toContain('saved')
+    b.dismiss(b.get().toast!.id)
+    expect(b.get()).toMatchObject({ toast: null, problem: expect.stringContaining('Only 0 of Temple jewellery set') as string })
+    // The next change clears the reason, and undoing a loan isn't a refusal.
+    b.act('Lent', (d, today) => lend(d, today, [{ id: 'z', itemId: 'i6', studentId: 's1', quantity: 1 }], { lentOn: T, dueOn: T, eventName: '' }))
+    expect(b.get().problem).toBeNull()
+    await settled(b)
+    b.undo()
+    await settled(b)
+    expect([loansAre(['z'], b.get()), b.get().problem]).toEqual(['gone', null])
   })
   it('return the same piece at once: it only comes back once', async () => {
     const [a, b] = [(await device({ fresh: sample })).store, (await device({ fresh: sample })).store]

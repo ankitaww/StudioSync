@@ -38,7 +38,7 @@ export function LendDialog({ students: first = [], item }: { students?: string[]
       const own = rows.filter((r) => r.studentId === s.id).map((r) => ({ name: items.find((i) => i.id === r.itemId)!.name, quantity: r.quantity }))
       return own.length ? [{ id: s.id, text: itemsGiven(s, own, eventName, dueOn) }] : []
     })
-    show({ type: 'messages', title: each.length > 1 ? 'Tell the parents' : 'Tell the parent', each })
+    show({ type: 'lent', loanIds: loans.map((l) => l.id), each })
   }
   return (
     <Modal title="Lend items" onClose={() => show(null)}>

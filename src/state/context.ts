@@ -10,7 +10,8 @@ export type Dialog =
   | { type: 'correct'; paymentId: string }
   | { type: 'receipt'; paymentId: string }
   | { type: 'message'; title: string; text: string; to: string[] }
-  | { type: 'messages'; title: string; each: { id: string; text: string }[] }
+  /** What to tell each parent about new loans. Nothing shows until those loans are saved. */
+  | { type: 'lent'; loanIds: string[]; each: { id: string; text: string }[] }
   | { type: 'addItem' }
   | { type: 'item'; itemId: string }
   | { type: 'editItem'; itemId: string }
@@ -66,6 +67,6 @@ export const AppContext = createContext<App | null>(null)
 export function useApp() {
   const app = useContext(AppContext)
   if (!app) throw new Error('useApp needs AppContext')
-  const { book, toast, online, saving, unconfirmed } = useSyncExternalStore(app.store.subscribe, app.store.get)
-  return { ...app, book, toast, online, saving, unconfirmed, act: app.store.act }
+  const snapshot = useSyncExternalStore(app.store.subscribe, app.store.get, app.store.get)
+  return { ...app, ...snapshot, act: app.store.act }
 }

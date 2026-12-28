@@ -8,6 +8,7 @@ npm run dev        # sample data, with today fixed at 18 January 2027
 npm test
 npm run typecheck
 npm run lint
+npm run build:demo # sample data only, no login or database, for a public demo site
 npm run build      # needs the Supabase address and key, and uses the real date in India
 ```
 

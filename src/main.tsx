@@ -11,7 +11,7 @@ const root = createRoot(document.getElementById('root')!)
 const today = DEMO_TODAY ?? realToday()
 
 async function pick() {
-  if (import.meta.env.DEV && DEMO_TODAY) {
+  if ((import.meta.env.DEV || import.meta.env.MODE === 'demo') && DEMO_TODAY) {
     // The sample data has its own key, so it never mixes with real records.
     const { sample } = await import('./data/sample')
     return <Records repo={localRepository('studio-sync-demo-v1')} today={today} keptIn="studio-sync-demo-v1" seed={sample} />

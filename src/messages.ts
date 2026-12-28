@@ -14,7 +14,7 @@ export const cancelled = (b: Batch, date: ISODate, classCount: number) =>
 
 const list = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0] ?? '')
 export const itemsGiven = (s: Student, items: { name: string; quantity: number }[], eventName: string, dueOn: ISODate) =>
-  `Namaste! We've given ${s.name} ${list(items.map((i) => `${i.quantity} × ${i.name}`))}${eventName.trim() ? ` for ${eventName.trim()}` : ''}. Please return ${items.length > 1 || items.some((i) => i.quantity > 1) ? 'everything' : 'it'} by ${shortDate(dueOn)}. Thank you!`
+  `Namaste! ${s.name} has borrowed ${list(items.map((i) => `${i.quantity} × ${i.name}`))}${eventName.trim() ? ` for ${eventName.trim()}` : ''}. Please return ${items.length > 1 || items.some((i) => i.quantity > 1) ? 'everything' : 'it'} by ${shortDate(dueOn)}. Thank you!`
 /** Everything a student still has. The wording changes once something is past its date. */
 export const itemReminder = (s: Student, loans: LoanState[], today: ISODate) => {
   const lines = loans.map((l) => `• ${l.out} × ${l.item.name}, ${l.overdue ? `was due ${shortDate(l.loan.dueOn)}` : l.loan.dueOn === today ? 'due today' : `due ${shortDate(l.loan.dueOn)}`}`).join('\n')

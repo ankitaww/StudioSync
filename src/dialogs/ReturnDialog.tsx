@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Modal } from '../components/Modal'
 import { lateness } from '../components/StudentItems'
 import { newId, plural, shortDate } from '../format'
-import { changeDue, returnPieces, type LoanState, type NewReturn } from '../rules'
+import { addDays, changeDue, returnPieces, type LoanState, type NewReturn } from '../rules'
 import { useApp } from '../state/context'
 
 interface Entry { on: boolean; good: string; damaged: string; lost: string; note: string; damageFine: string; lossFine: string | null }
@@ -13,7 +13,7 @@ export function ReturnDialog({ id }: { id: string }) {
   const loans = book.lending().openFor(id)
   const [entries, setEntries] = useState<Record<string, Entry>>({})
   const [returnedOn, setReturnedOn] = useState(book.today)
-  const [dueOn, setDueOn] = useState(book.today)
+  const [dueOn, setDueOn] = useState(addDays(book.today, 7))
   const entry = (l: LoanState): Entry => entries[l.loan.id] ?? { on: false, good: String(l.out), damaged: '0', lost: '0', note: '', damageFine: '', lossFine: null }
   const set = (l: LoanState, patch: Partial<Entry>) => setEntries((x) => ({ ...x, [l.loan.id]: { ...entry(l), ...patch } }))
   /** Starts at the replacement cost until someone types their own. */

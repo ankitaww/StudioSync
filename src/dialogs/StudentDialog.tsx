@@ -45,7 +45,7 @@ export function StudentDialog({ id, month }: { id: string; month: Month }) {
         ) : active && l.credits.length > 0 && <p className="mut">No other {own.level} batch has a free seat in the next 10 days.</p>}
         <div><h3 style={{ marginBottom: 8 }}>{monthName(month)} {l.fines > 0 ? 'fee and fines' : 'fee'}</h3>
           <div className="row">
-            <span className="sp">{rupees(l.total - l.balance)} of {rupees(l.total)} paid
+            <span className="sp" style={{ minWidth: 190 }}>{rupees(l.total - l.balance)} of {rupees(l.total)} paid
               {l.opening !== 0 && <small className="mut" style={{ display: 'block' }}>{l.opening > 0 ? `Includes ${rupees(l.opening)} from ${book.notStarted ? 'before' : 'earlier months'}` : `${rupees(-l.opening)} was already paid ahead`}</small>}
               {l.fines > 0 && <small className="mut" style={{ display: 'block' }}>Includes {rupees(l.fines)} in fines, apart from the {rupees(l.charge)} fee</small>}
               {l.finesDue > 0 && <small className="mut" style={{ display: 'block' }}>{rupees(l.finesDue)} of what’s due is fines</small>}

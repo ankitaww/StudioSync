@@ -15,8 +15,8 @@ export function Items() {
     .sort((a, b) => Number(a.retired) - Number(b.retired) || a.name.localeCompare(b.name))
   return (
     <ScreenShell hero={<>
-      <h1>{plural(lending.piecesOut, 'piece')} out</h1>
-      <p className="sub">{lending.piecesOverdue ? `${lending.piecesOverdue} overdue.` : lending.piecesOut ? 'Nothing is overdue.' : 'Everything is in.'}</p>
+      <h1>{items.length ? `${plural(lending.piecesOut, 'piece')} out` : 'No items yet'}</h1>
+      <p className="sub">{!items.length ? 'Keep track of what you lend to students.' : lending.piecesOverdue ? `${lending.piecesOverdue} overdue.` : lending.piecesOut ? 'Nothing is overdue.' : 'Everything is in.'}</p>
     </>}>
       <div className="row" style={{ marginBottom: 16 }}>
         {VIEWS.map(([key, label]) => <button key={key} className={view.itemView === key ? 'main' : ''} aria-pressed={view.itemView === key} onClick={() => setView({ itemView: key })}>{label}</button>)}

@@ -53,6 +53,20 @@ export interface Attendance {
   creditKey: string | null
 }
 
+export type Category = 'Costume' | 'Jewellery' | 'Other'
+/** quantity: pieces owned. note: size or anything else worth knowing. replacementCost: whole rupees for one piece. */
+export interface Item { id: string; name: string; category: Category; quantity: number; note: string; replacementCost: number | null; retired: boolean }
+/** Pieces of one item lent to one student. eventName can be blank. */
+export interface Loan { id: string; itemId: string; studentId: string; quantity: number; lentOn: ISODate; dueOn: ISODate; eventName: string }
+export type Condition = 'good' | 'damaged' | 'lost'
+/**
+ * Pieces that came back, or are known not to be coming. resolvedOn: when damaged or lost pieces were fixed or
+ * found, or were written off, which also lowers the quantity owned.
+ */
+export interface LoanReturn { id: string; loanId: string; quantity: number; returnedOn: ISODate; condition: Condition; note: string; resolvedOn: ISODate | null; writtenOff: boolean }
+/** For something damaged or lost. Part of what the student owes, and never part of the fee. A cancelled one counts in no total. */
+export interface Fine { id: string; returnId: string; amount: number; chargedOn: ISODate; cancelledOn: ISODate | null; cancelReason: string }
+
 export interface StudioData {
   settings: Settings
   students: Student[]
@@ -63,4 +77,8 @@ export interface StudioData {
   terms: Term[]
   payments: Payment[]
   attendance: Attendance[]
+  items: Item[]
+  loans: Loan[]
+  loanReturns: LoanReturn[]
+  fines: Fine[]
 }

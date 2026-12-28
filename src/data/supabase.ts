@@ -7,7 +7,7 @@ type Raw = Record<string, unknown>
 /** What is needed from the database. Tests run it on a local Postgres instead. */
 export interface Api {
   /** Rows `from` to `to` in the order they were added, and how many there are in all. The database may cap how many it returns. */
-  page(table: Table, columns: string, from: number, to: number): Promise<{ rows: Raw[]; count: number }>
+  page(table: string, columns: string, from: number, to: number): Promise<{ rows: Raw[]; count: number }>
   settings(columns: string): Promise<Raw | null>
   call(name: 'commit_changes' | 'replace_records', args: Raw): Promise<unknown>
   /** Called when any device saves, with the new revision if known, and after a dropped connection returns. */
@@ -24,6 +24,10 @@ const COLUMNS: { [T in Table | 'settings']: (keyof (T extends Table ? StudioData
   terms: ['studentId', 'billingMonth', 'fee', 'classCount', 'extraClassCharge', 'joinRule'],
   payments: ['id', 'studentId', 'amount', 'mode', 'paidOn', 'receiptNo', 'voidedOn', 'voidReason'],
   attendance: ['sessionId', 'studentId', 'kind', 'status', 'creditKey'],
+  items: ['id', 'name', 'category', 'quantity', 'note', 'replacementCost', 'retired'],
+  loans: ['id', 'itemId', 'studentId', 'quantity', 'lentOn', 'dueOn', 'eventName'],
+  loanReturns: ['id', 'loanId', 'quantity', 'returnedOn', 'condition', 'note', 'resolvedOn', 'writtenOff'],
+  fines: ['id', 'returnId', 'amount', 'chargedOn', 'cancelledOn', 'cancelReason'],
 }
 const snake = (name: string) => name.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)
 const columnsOf = (table: Table | 'settings') => COLUMNS[table].map(snake).join(',')
@@ -46,7 +50,7 @@ export function supabaseRepository(api: Api): Repository {
   const readTable = async (table: Table) => {
     const rows: Row[] = []
     for (;;) {
-      const page = await api.page(table, columnsOf(table), rows.length, rows.length + PAGE - 1)
+      const page = await api.page(snake(table), columnsOf(table), rows.length, rows.length + PAGE - 1)
       rows.push(...page.rows.map((r) => fromRow(table, r) as unknown as Row))
       if (rows.length === page.count) return rows
       // Rows came or went between pages. The revision will have moved too.
@@ -76,7 +80,7 @@ export function supabaseRepository(api: Api): Repository {
     async commit(changes: Changes) {
       const sent = {
         settings: changes.settings ? toRow('settings', changes.settings) : null,
-        tables: changes.tables.map(({ table, upsert, remove }) => ({ table, remove, upsert: upsert.map((r) => toRow(table, r)) })),
+        tables: changes.tables.map(({ table, upsert, remove }) => ({ table: snake(table), remove, upsert: upsert.map((r) => toRow(table, r)) })),
       }
       const done = (await api.call('commit_changes', { p_version: DATA_VERSION, p_revision: revision, p_changes: sent })) as { revision: number; receipts: Receipts }
       const added = changes.tables.flatMap((t) => (t.table === 'payments' ? (t.upsert as Payment[]) : []))
@@ -86,7 +90,7 @@ export function supabaseRepository(api: Api): Repository {
     },
     async replace(data) {
       validate(data)
-      const sent = { settings: toRow('settings', data.settings), ...Object.fromEntries(TABLES.map((t) => [t, data[t].map((r) => toRow(t, r))])) }
+      const sent = { settings: toRow('settings', data.settings), ...Object.fromEntries(TABLES.map((t) => [snake(t), data[t].map((r) => toRow(t, r))])) }
       const done = (await api.call('replace_records', { p_version: DATA_VERSION, p_revision: revision, p_data: sent })) as { revision: number }
       revision = done.revision
     },

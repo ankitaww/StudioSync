@@ -12,6 +12,10 @@ export interface Snapshot {
   saving: boolean
   /** Payments whose receipt number isn't confirmed yet. */
   unconfirmed: ReadonlySet<string>
+  /** Loans on screen that aren't saved yet. */
+  unsavedLoans: ReadonlySet<string>
+  /** Why the last change wasn't kept, if it wasn't. Unlike the toast, it stays until the next change. */
+  problem: string | null
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.')
@@ -41,6 +45,7 @@ export async function createStore(repo: Repository, start: ISODate, fresh: () =>
   let unsure: { first: Pending; more: boolean } | null = null
   let undoTo: { change: Change; from: ISODate; to: ISODate; base: StudioData } | null = null
   let toastId = 0
+  let problem: string | null = null
   let queue = Promise.resolve()
   let working = false
   /** A reload was asked for while one was failing, so it gets another go. */
@@ -48,18 +53,21 @@ export async function createStore(repo: Repository, start: ISODate, fresh: () =>
   const listeners = new Set<() => void>()
 
   const toastOf = (text: string): Toast => ({ id: ++toastId, text, canUndo: undoTo !== null })
-  let snapshot: Snapshot = { book: createBook(screen, today), toast: null, online, saving: false, unconfirmed: new Set() }
+  let snapshot: Snapshot = { book: createBook(screen, today), toast: null, online, saving: false, unconfirmed: new Set(), unsavedLoans: new Set(), problem }
   const show = (toast: Toast | null = snapshot.toast) => {
     const known = new Set(stored.payments.map((p) => p.id))
+    const knownLoans = new Set(stored.loans.map((l) => l.id))
     const same = snapshot.book.data === screen && snapshot.book.today === today
     snapshot = {
       book: same ? snapshot.book : createBook(screen, today), toast, online, saving: pending.length > 0 || unsure !== null,
       unconfirmed: new Set(screen.payments.filter((p) => !known.has(p.id)).map((p) => p.id)),
+      unsavedLoans: new Set(screen.loans.filter((l) => !knownLoans.has(l.id)).map((l) => l.id)), problem,
     }
     listeners.forEach((l) => l())
   }
   const say = (text: string) => {
     undoTo = null
+    problem = text
     show(toastOf(text))
   }
 
@@ -113,11 +121,11 @@ export async function createStore(repo: Repository, start: ISODate, fresh: () =>
     stored = latest
     online = true
     stale = false
-    const problem = replay()
-    if (problem) {
+    const why = replay()
+    if (why) {
       drop()
       replay()
-      say(problem)
+      say(why)
     } else show()
   }
 
@@ -126,10 +134,10 @@ export async function createStore(repo: Repository, start: ISODate, fresh: () =>
     if (!isEmpty(changes)) stored = applySaved(stored, changes, await repo.commit(changes))
     pending = pending.slice(1)
     if (pending.length) {
-      const problem = replay()
-      if (problem) {
+      const why = replay()
+      if (why) {
         drop()
-        return say(problem)
+        return say(why)
       }
     } else screen = settle(stored, today)
     show()
@@ -229,6 +237,7 @@ export async function createStore(repo: Repository, start: ISODate, fresh: () =>
       // The counter never goes back, so it isn't part of an undo.
       if (back.settings && !ownChanges(after, { ...after, settings: back.settings }).settings) delete back.settings
       undoTo = text ? { change: (d) => applyChanges(d, back), from: to, to: from, base: after } : null
+      problem = null
       show(text ? toastOf(text) : null)
       kick()
       return true
@@ -253,6 +262,7 @@ export async function createStore(repo: Repository, start: ISODate, fresh: () =>
       try {
         if (clashes({ base, own: ownChanges(base, change(base, from)) }, screen)) return say('Not undone. Another device has changed the same record since.')
         make(change, from, to)
+        problem = null
         show(null)
         kick()
       } catch (e) {
@@ -305,3 +315,10 @@ export async function createStore(repo: Repository, start: ISODate, fresh: () =>
   }
 }
 export type Store = Awaited<ReturnType<typeof createStore>>
+
+/** Where newly made loans have got to. Parents are only told once they are `saved`. */
+export function loansAre(ids: string[], { book, unsavedLoans }: Pick<Snapshot, 'book' | 'unsavedLoans'>): 'saving' | 'saved' | 'gone' {
+  const here = new Set(book.data.loans.map((l) => l.id))
+  if (!ids.every((id) => here.has(id))) return 'gone'
+  return ids.some((id) => unsavedLoans.has(id)) ? 'saving' : 'saved'
+}

@@ -15,6 +15,7 @@ export function Fees() {
   const name = monthName(month)
   const t = book.feeTotals(month)
   const next = book.nextBill()
+  const fines = book.billedIn(month).reduce((sum, s) => sum + book.ledger(s.id, month).finesDue, 0)
   const list = book.billedIn(month).map((s) => ({ s, l: book.ledger(s.id, month) }))
     .filter(({ l }) => view.feeFilter === 'all' || (view.feeFilter === 'due') === l.balance > 0)
     .sort((a, b) => b.l.balance - a.l.balance || a.s.name.localeCompare(b.s.name))
@@ -27,7 +28,7 @@ export function Fees() {
     <ScreenShell hero={<>
       <MonthNav month={month} min={book.settings.billingStartMonth} max={book.currentMonth} onChange={(m) => setView({ billMonth: m })} />
       <h1>{t.due ? `${rupees(t.due)} ${live ? 'still to collect' : `unpaid at the end of ${name}`}` : t.total ? `${name} is fully collected` : 'Nothing to collect yet'}</h1>
-      <p className="sub">{rupees(t.total - t.due)} of {rupees(t.total)} in for {name}: {rupees(t.upi)} by UPI, {rupees(t.cash)} in cash.{t.ahead > 0 && ` That includes ${rupees(t.ahead)} paid ahead.`}</p>
+      <p className="sub">{rupees(t.total - t.due)} of {rupees(t.total)} in for {name}: {rupees(t.upi)} by UPI, {rupees(t.cash)} in cash.{t.ahead > 0 && ` That includes ${rupees(t.ahead)} paid ahead.`}{fines > 0 && ` ${rupees(fines)} of what’s left is fines.`}</p>
       <div className="bar"><i style={{ width: `${t.total ? (100 * (t.total - t.due)) / t.total : 0}%` }} /></div>
     </>}>
       <div className="row" style={{ marginBottom: 14 }}>
@@ -39,7 +40,7 @@ export function Fees() {
           <div className="kid" key={s.id} style={{ flexWrap: 'wrap' }}>
             <span className="n" style={{ minWidth: 150 }}><b>{s.name}</b><small>{batchName(book.currentBatch(s.id), book.today)}</small></span>
             <span style={{ textAlign: 'right' }}><b className="big" style={{ fontSize: 24, fontWeight: 850 }}>{rupees(l.balance || l.received || l.total)}</b>
-              <small>{status(s.id, l)}</small>{l.balance > 0 && l.opening > 0 && <small>{rupees(l.opening)} from earlier</small>}</span>
+              <small>{status(s.id, l)}</small>{l.finesDue > 0 && <small>{rupees(l.finesDue)} of it is a fine</small>}{l.balance > 0 && l.opening > 0 && <small>{rupees(l.opening)} from earlier</small>}</span>
             {l.balance > 0 && live && <span className="row flat">
               <button aria-label={`Remind ${s.name}`} onClick={() => show({ type: 'message', title: 'Fee reminder', text: feeReminder(s, l), to: [s.id] })}>Remind</button>
               <button className="main" aria-label={`Record payment from ${s.name}`} onClick={() => show({ type: 'pay', id: s.id })}>Record</button>

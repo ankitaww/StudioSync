@@ -94,6 +94,7 @@ export function markLeft(data: StudioData, today: ISODate, studentId: string): S
   const others = data.enrolments.filter((e) => e.studentId !== studentId)
   if (student.joinDate > today) {
     if (data.payments.some((p) => p.studentId === studentId)) throw new Error('This student has payments recorded, so they can’t be removed before their first day.')
+    if (data.loans.some((l) => l.studentId === studentId)) throw new Error('This student has been lent items, so they can’t be removed before their first day.')
     return {
       ...data, students: data.students.filter((s) => s.id !== studentId), enrolments: others,
       terms: data.terms.filter((t) => t.studentId !== studentId), attendance: data.attendance.filter((a) => a.studentId !== studentId),

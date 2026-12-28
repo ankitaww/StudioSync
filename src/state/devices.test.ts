@@ -1,12 +1,13 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { sample } from '../data/sample'
 import { seed, SEED_TODAY as T } from '../data/seed'
 import { supabaseRepository } from '../data/supabase'
 import { OWNER, testDatabase } from '../data/testDatabase'
 import {
-  addStudent, addPayment, changeBillingStart, changeRules, editStudent, recordPayment, saveAttendance, toggleAbsent, type ISODate, type StudioData,
+  addStudent, addPayment, changeBillingStart, changeRules, editStudent, lend, recordPayment, returnPieces, saveAttendance, toggleAbsent, type ISODate, type StudioData,
 } from '../rules'
 import { emptyData } from '../data/empty'
-import { createStore, type Store } from './store'
+import { createStore, loansAre, type Store } from './store'
 
 let base: Awaited<ReturnType<typeof testDatabase>>
 beforeAll(async () => { base = await testDatabase() }, 30_000)
@@ -145,6 +146,65 @@ describe('two devices', () => {
     await settled(b)
     expect(toast(b)).toContain('a payment is recorded')
     expect(b.get().book.settings.billingStartMonth).toBe('2027-01')
+  })
+  it('lend the last piece at once: one succeeds, the other is told', async () => {
+    const [a, b] = [(await device({ fresh: sample })).store, (await device({ fresh: sample })).store]
+    const take = (s: Store, id: string, studentId: string) => s.act('Lent', (d, today) => lend(d, today, [{ id, itemId: 'i3', studentId, quantity: 2 }], { lentOn: T, dueOn: T, eventName: '' }))
+    expect([take(a, 'x', 's1'), take(b, 'y', 's2')]).toEqual([true, true])
+    await settled(a, b)
+    const told = [a, b].filter((s) => toast(s).includes('Only 0 of Temple jewellery set can be lent now'))
+    expect(told).toHaveLength(1)
+    for (const s of [a, b]) {
+      expect(s.get().book.lending().stock('i3').available).toBe(0)
+      expect(s.get().book.data.loans.filter((l) => l.id === 'x' || l.id === 'y')).toHaveLength(1)
+    }
+  })
+  it('only call a loan saved once the database has it, and keep the reason if it is refused', async () => {
+    const [a, b] = [(await device({ fresh: sample, live: false })).store, (await device({ fresh: sample, live: false })).store]
+    const take = (s: Store, id: string) => s.act('Lent', (d, today) => lend(d, today, [{ id, itemId: 'i3', studentId: 's1', quantity: 2 }], { lentOn: T, dueOn: T, eventName: '' }))
+    const seen: string[] = []
+    a.subscribe(() => seen.push(loansAre(['x'], a.get())))
+    take(a, 'x')
+    expect(loansAre(['x'], a.get())).toBe('saving')
+    await settled(a)
+    expect(loansAre(['x'], a.get())).toBe('saved')
+    expect(seen).not.toContain('gone')
+    // B still thinks two are free.
+    const states: string[] = []
+    b.subscribe(() => states.push(loansAre(['y'], b.get())))
+    take(b, 'y')
+    expect(loansAre(['y'], b.get())).toBe('saving')
+    await settled(b)
+    expect(loansAre(['y'], b.get())).toBe('gone')
+    expect(states).not.toContain('saved')
+    b.dismiss(b.get().toast!.id)
+    expect(b.get()).toMatchObject({ toast: null, problem: expect.stringContaining('Only 0 of Temple jewellery set') as string })
+    // The next change clears the reason, and undoing a loan isn't a refusal.
+    b.act('Lent', (d, today) => lend(d, today, [{ id: 'z', itemId: 'i6', studentId: 's1', quantity: 1 }], { lentOn: T, dueOn: T, eventName: '' }))
+    expect(b.get().problem).toBeNull()
+    await settled(b)
+    b.undo()
+    await settled(b)
+    expect([loansAre(['z'], b.get()), b.get().problem]).toEqual(['gone', null])
+  })
+  it('return the same piece at once: it only comes back once', async () => {
+    const [a, b] = [(await device({ fresh: sample })).store, (await device({ fresh: sample })).store]
+    const back = (s: Store, id: string) => s.act('Back', (d, today) => returnPieces(d, today, today, [{ id, loanId: 'l4', quantity: 1, condition: 'good', note: '', fine: null }]))
+    back(a, 'x')
+    back(b, 'y')
+    await settled(a, b)
+    expect([a, b].filter((s) => toast(s).includes('More pieces'))).toHaveLength(1)
+    expect(a.get().book.lending().loan('l4')!.returns).toHaveLength(1)
+  })
+  it('do not undo a return once the other has lent the piece again', async () => {
+    const [a, b] = [(await device({ fresh: sample })).store, (await device({ fresh: sample })).store]
+    a.act('Back', (d, today) => returnPieces(d, today, today, [{ id: 'x', loanId: 'l13', quantity: 1, condition: 'good', note: '', fine: null }]))
+    await settled(a, b)
+    b.act('Lent', (d, today) => lend(d, today, [{ id: 'y', itemId: 'i3', studentId: 's1', quantity: 3 }], { lentOn: T, dueOn: T, eventName: '' }))
+    await settled(a, b)
+    a.undo()
+    await settled(a, b)
+    expect(toast(a)).toContain('Not undone. There aren’t enough of Temple jewellery set')
   })
   it('refuse a restore over records that have just changed', async () => {
     const [a, b] = [(await device({ live: false })).store, (await device({ live: false })).store]

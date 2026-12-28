@@ -10,6 +10,10 @@ export const KEYS = {
   terms: (r) => `${r.studentId}|${r.billingMonth}`,
   payments: (r) => r.id,
   attendance: (r) => `${r.sessionId}#${r.studentId}`,
+  items: (r) => r.id,
+  loans: (r) => r.id,
+  loanReturns: (r) => r.id,
+  fines: (r) => r.id,
 } satisfies { [T in Table]: (row: StudioData[T][number]) => string }
 
 export type Table = Exclude<keyof StudioData, 'settings'>

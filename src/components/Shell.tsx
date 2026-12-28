@@ -3,7 +3,7 @@ import { NavLink } from 'react-router'
 import { DEMO_TODAY } from '../state/clock'
 import { useApp } from '../state/context'
 
-const LINKS = ['Today', 'Students', 'Fees', 'Batches', 'Rules']
+const LINKS = ['Today', 'Students', 'Fees', 'Items', 'Batches']
 
 /** The red header, the screen under it, and the footer. */
 export function Shell({ hero, children, onReset }: { hero: ReactNode; children: ReactNode; onReset?: () => void }) {
@@ -15,6 +15,7 @@ export function Shell({ hero, children, onReset }: { hero: ReactNode; children: 
         <div className="top">
           <b>Studio Sync</b>
           <nav aria-label="Screens">{LINKS.map((l) => <NavLink key={l} to={`/${l.toLowerCase()}`}>{l}</NavLink>)}</nav>
+          <NavLink className="gear" to="/rules"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3.2" /><circle cx="12" cy="12" r="7" /><path d="M12 1.5V5M12 19v3.5M1.5 12H5M19 12h3.5M4.6 4.6l2.5 2.5M16.9 16.9l2.5 2.5M4.6 19.4l2.5-2.5M16.9 7.1l2.5-2.5" /></svg>Rules</NavLink>
         </div>
         <div>{hero}</div>
       </div></header>

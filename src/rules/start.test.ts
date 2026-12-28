@@ -82,7 +82,7 @@ describe('compensation classes left', () => {
   })
   it('are 0 in older records and must be whole numbers', () => {
     const old = { ...seed(), version: 4, students: seed().students.map((s) => ({ ...s, openingCredits: undefined })) }
-    expect(DATA_VERSION).toBe(5)
+    expect(DATA_VERSION).toBe(6)
     expect(migrate(old).data).toEqual(seed())
     for (const bad of [-1, 1.5, 100]) expect(() => validate({ ...seed(), students: [{ ...seed().students[0]!, openingCredits: bad }] })).toThrow('Compensation')
     expect(createBook(seed(), SEED_TODAY).ledger('s1').credits.every((c) => !c.key.startsWith('opening'))).toBe(true)

@@ -1,5 +1,6 @@
 import { addMonths, daysIn, firstDay, lastDay, maxOf, minOf, monthOf, monthRange, weekday } from './dates'
 import { daysOn, meetsOn } from './schedule'
+import { createLending, finesByStudent, finesIn, type Lending } from './lending'
 import { byPaidOn, counts } from './payments'
 import type { Attendance, Batch, Enrolment, ISODate, Month, Payment, Session, Student, StudioData, Term } from './types'
 
@@ -29,7 +30,11 @@ export interface Ledger {
   opening: number
   /** This month's own charge, extras included. */
   charge: number
-  /** What there was to pay this month: carried in plus charged, never below 0. */
+  /** Fines charged this month for damaged or lost items. Never part of `charge`. */
+  fines: number
+  /** How much of the balance is fines. Payments clear the oldest charges first. */
+  finesDue: number
+  /** What there was to pay this month: carried in plus charged plus fines, never below 0. */
   total: number
   received: number
   balance: number
@@ -72,6 +77,7 @@ export function createBook(data: StudioData, today: ISODate) {
   const bySession = group(data.attendance, (a) => a.sessionId)
   const visitRows = group(data.attendance.filter((a) => a.kind === 'visit'), (a) => a.studentId)
   const payments = group(data.payments.filter(counts), (p) => p.studentId)
+  const fines = finesByStudent(data)
 
   const need = <T,>(value: T | undefined, what: string): T => {
     if (value === undefined) throw new Error(`Missing ${what}`)
@@ -220,11 +226,25 @@ export function createBook(data: StudioData, today: ISODate) {
     const paid = payments.get(id) ?? []
     const sum = (rows: typeof paid) => rows.reduce((a, p) => a + p.amount, 0)
     const owedBefore = live || month >= monthOf(s.joinDate) ? s.openingBalance : 0
-    const opening = owedBefore + h.plans.filter((p) => p.month < month).reduce((a, p) => a + chargeOf(p, h.visits), 0) - sum(paid.filter((p) => monthOf(p.paidOn) < month))
+    const fined = fines.get(id) ?? []
+    const opening = owedBefore + finesIn(fined, (m) => m < month) + h.plans.filter((p) => p.month < month).reduce((a, p) => a + chargeOf(p, h.visits), 0) - sum(paid.filter((p) => monthOf(p.paidOn) < month))
     const received = sum(paid.filter((p) => (live ? monthOf(p.paidOn) >= month : monthOf(p.paidOn) === month)))
     const charge = own ? chargeOf(own, h.visits) : 0
-    const total = Math.max(0, opening + charge)
-    const closing = opening + charge - received
+    const finesNow = finesIn(fined, (m) => (live ? m >= month : m === month))
+    const total = Math.max(0, opening + charge + finesNow)
+    const closing = opening + charge + finesNow - received
+
+    const upTo = (m: Month) => live || m <= month
+    const charges = [...h.plans.filter((p) => p.month <= month).map((p) => ({ on: firstDay(p.month), amount: chargeOf(p, h.visits), fine: false })),
+      ...fined.filter((f) => upTo(monthOf(f.chargedOn))).map((f) => ({ on: f.chargedOn, amount: f.amount, fine: true }))].sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : 0))
+    // What is left unpaid is the newest of the charges.
+    let unpaid = Math.max(0, closing)
+    let finesDue = 0
+    for (const c of charges) {
+      const part = Math.min(unpaid, c.amount)
+      if (c.fine) finesDue += part
+      unpaid -= part
+    }
 
     const marks = h.plans.filter((p) => p.month <= month).flatMap((p) => p.slots).filter((x) => x.status === 'absent' || x.status === 'present')
     const lastPresent = marks.findLastIndex((x) => x.status === 'present')
@@ -234,7 +254,7 @@ export function createBook(data: StudioData, today: ISODate) {
       done: slots.filter((x) => !x.free && (x.status === 'absent' || x.status === 'present')).length,
       visits: visits.filter((v) => (live ? monthOf(v.date) >= month : monthOf(v.date) === month)),
       credits, missedInARow: marks.length - 1 - lastPresent,
-      opening, charge, total, received, balance: Math.max(0, closing), ahead: Math.max(0, -closing),
+      opening, charge, fines: finesNow, finesDue, total, received, balance: Math.max(0, closing), ahead: Math.max(0, -closing),
     }
     ledgers.set(key, result)
     return result
@@ -247,7 +267,8 @@ export function createBook(data: StudioData, today: ISODate) {
     const month = monthOf(payment.paidOn)
     const h = history(payment.studentId)
     const billed = h.plans.filter((p) => p.month <= month).reduce((a, p) => a + chargeOf(p, h.visits), 0)
-    return student(payment.studentId).openingBalance + billed - (payments.get(payment.studentId) ?? []).filter((p) => byPaidOn(p, payment) <= 0).reduce((a, p) => a + p.amount, 0)
+    const fined = (fines.get(payment.studentId) ?? []).filter((f) => f.chargedOn <= payment.paidOn).reduce((a, f) => a + f.amount, 0)
+    return student(payment.studentId).openingBalance + billed + fined - (payments.get(payment.studentId) ?? []).filter((p) => byPaidOn(p, payment) <= 0).reduce((a, p) => a + p.amount, 0)
   }
 
   // --- Lists and totals --------------------------------------------------------------
@@ -264,7 +285,7 @@ export function createBook(data: StudioData, today: ISODate) {
   const billedIn = (month: Month) => data.students.filter((s) => {
     if (isBilled(s, month)) return true
     const l = ledger(s.id, month)
-    return l.total > 0 || l.received > 0
+    return l.total > 0 || l.received > 0 || l.fines > 0
   })
   function feeTotals(month: Month) {
     const list = billedIn(month)
@@ -290,6 +311,9 @@ export function createBook(data: StudioData, today: ISODate) {
   }
   /** Billing starts in a later month, so nothing is billed or marked yet. */
   const notStarted = settings.billingStartMonth > currentMonth
+  let lent: Lending | undefined
+  /** Items and who has them. Worked out only when asked for. */
+  const lending = () => (lent ??= createLending(data, today))
   const nextBill = () => {
     const month = addMonths(currentMonth, 1)
     const count = data.students.filter((s) => leftOn(s.id) === null && s.joinDate <= firstDay(month)).length
@@ -299,7 +323,7 @@ export function createBook(data: StudioData, today: ISODate) {
   return {
     data, today, currentMonth, settings, student, batch, holidays, session, isHeld, batchesOn, scheduledDates, heldDates,
     leftOn, hasLeft, currentBatch, attends, roster, size, isFull, openSeats, visitorsAt, isAbsent, recordOf, enrolmentsOf, freeSeatsAt, isBilled, termFor,
-    paymentsOf, balanceAfter, ledger, allVisits: (id: string) => history(id).visits, studentsIn, billedIn, feeTotals, unmarkedClasses, makeUpOptions, nextBill, notStarted,
+    paymentsOf, balanceAfter, ledger, allVisits: (id: string) => history(id).visits, studentsIn, billedIn, feeTotals, unmarkedClasses, makeUpOptions, nextBill, notStarted, lending,
   }
 }
 export type Book = ReturnType<typeof createBook>

@@ -7,6 +7,7 @@ import { downloadText } from './files'
 import { createBook, monthOf, type ISODate } from './rules'
 import { Batches } from './screens/Batches'
 import { Fees } from './screens/Fees'
+import { Items } from './screens/Items'
 import { Rules } from './screens/Rules'
 import { Students } from './screens/Students'
 import { Summary } from './screens/Summary'
@@ -18,6 +19,7 @@ import type { Store } from './state/store'
 const startView = (book: ReturnType<typeof createBook>): View => ({
   day: book.today, openBatch: book.batchesOn(book.today)[0]?.id ?? null, search: '', batchFilter: '', feeFilter: 'due',
   billMonth: book.currentMonth, planMonth: book.currentMonth,
+  itemView: 'out', itemSearch: '', itemCategory: '',
 })
 
 /** Remembers when a backup was made, apart from the records so that undo and restore don't touch it. */
@@ -82,6 +84,7 @@ export function App({ store, backups, online, logOut, reset }: Props) {
         <Route path="/fees" element={<Fees />} />
         <Route path="/summary" element={<Summary />} />
         <Route path="/batches" element={<Batches />} />
+        <Route path="/items" element={<Items />} />
         <Route path="/rules" element={<Rules />} />
         <Route path="*" element={<Navigate to="/today" replace />} />
       </Routes>

@@ -16,6 +16,7 @@ export function summarySheets(s: MonthSummary, book: Book): Sheet[] {
       [],
       [bold('Fees'), bold('₹')],
       [text('Billed'), amount(s.billed)],
+      [text('Fines for damaged or lost items'), amount(s.fines)],
       [text('Carried in'), amount(s.carriedIn)],
       [text('Paid ahead in earlier months'), amount(-s.aheadBefore)],
       [text('Received by UPI'), amount(s.upi)],
@@ -32,14 +33,18 @@ export function summarySheets(s: MonthSummary, book: Book): Sheet[] {
       ...s.payments.map((p) => [amount(p.receiptNo), day(p.paidOn), text(book.student(p.studentId).name), amount(p.amount), text(p.mode), text(counts(p) ? 'Received' : 'Voided'), text(p.voidReason)]),
       [bold('Total, without voided'), text(''), text(''), amount(s.paymentsTotal)],
     ] },
-    { sheet: 'Dues', widths: [26, 34, 18, 16, 12, 12, 12], data: [
-      ['Student', 'Batch', 'Parent phone', 'Carried in (₹)', 'Billed (₹)', 'Received (₹)', 'Due (₹)'].map(bold),
-      ...s.dues.map((d) => [text(d.student.name), name(d.batch), text(d.student.phone), amount(d.carriedIn), amount(d.billed), amount(d.received), amount(d.due)]),
-      [bold('Total'), text(''), text(''), text(''), text(''), text(''), amount(s.due)],
+    { sheet: 'Dues', widths: [26, 34, 18, 16, 12, 12, 12, 12], data: [
+      ['Student', 'Batch', 'Parent phone', 'Carried in (₹)', 'Billed (₹)', 'Fines (₹)', 'Received (₹)', 'Due (₹)'].map(bold),
+      ...s.dues.map((d) => [text(d.student.name), name(d.batch), text(d.student.phone), amount(d.carriedIn), amount(d.billed), amount(d.fines), amount(d.received), amount(d.due)]),
+      [bold('Total'), text(''), text(''), text(''), text(''), text(''), text(''), amount(s.due)],
     ] },
     { sheet: 'Attendance', widths: [14, 34, 26, 12], data: [
       ['Date', 'Batch', 'Student', 'Status'].map(bold),
       ...s.attendance.map((a) => [day(a.date), name(a.batch), text(a.student.name), text(a.status === 'present' ? 'Present' : 'Absent')]),
+    ] },
+    { sheet: 'Items out', widths: [26, 30, 10, 14, 14, 11, 22], data: [
+      ['Student', 'Item', 'Quantity', 'Lent on', 'Due on', 'Days late', 'Replacement cost (₹)'].map(bold),
+      ...s.itemsOut.map((l) => [text(l.student.name), text(l.item.name), amount(l.out), day(l.loan.lentOn), day(l.loan.dueOn), amount(l.daysLate), l.item.replacementCost === null ? text('') : amount(l.item.replacementCost * l.out)]),
     ] },
   ]
 }

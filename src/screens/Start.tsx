@@ -63,7 +63,7 @@ export function Start({ today, saved, onBegin, onRestore, onDownloadOld }: Props
           {onDownloadOld && <div className="note">This browser still holds records from before the app went online. Download them, then choose that file here.{'\n'}<button className="mt" onClick={onDownloadOld}>Download records from this browser</button></div>}
           <label>Backup file<input type="file" accept=".json,application/json" onChange={(e) => void choose(e.target.files?.[0])} /></label>
           {backup && <>
-            <div className="note"><b>Backup from {longDate(backup.exportedOn)} {backup.exportedOn.slice(0, 4)}</b>{'\n'}{plural(backup.data.students.length, 'student')} and {plural(backup.data.payments.length, 'payment')}{backup.sample && <>{'\n'}<span className="red">This holds made-up sample students, not real ones.</span></>}</div>
+            <div className="note"><b>Backup from {longDate(backup.exportedOn)} {backup.exportedOn.slice(0, 4)}</b>{'\n'}{plural(backup.data.students.length, 'student')} and {plural(backup.data.payments.length, 'payment')}{backup.data.items.length > 0 && `, with ${plural(backup.data.items.length, 'item')} to lend`}{backup.sample && <>{'\n'}<span className="red">This holds made-up sample students, not real ones.</span></>}</div>
             <p><button className="main" disabled={busy} onClick={() => void attempt(() => onRestore(backup))}>Restore this backup</button></p>
           </>}
         </section>

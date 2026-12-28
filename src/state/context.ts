@@ -10,6 +10,16 @@ export type Dialog =
   | { type: 'correct'; paymentId: string }
   | { type: 'receipt'; paymentId: string }
   | { type: 'message'; title: string; text: string; to: string[] }
+  | { type: 'messages'; title: string; each: { id: string; text: string }[] }
+  | { type: 'addItem' }
+  | { type: 'item'; itemId: string }
+  | { type: 'editItem'; itemId: string }
+  | { type: 'lend'; students?: string[]; item?: string }
+  | { type: 'return'; id: string }
+  | { type: 'putRight'; returnId: string; back: Dialog | null }
+  | { type: 'fine'; returnId: string; back: Dialog | null }
+  | { type: 'cancelFine'; fineId: string; back: Dialog | null }
+  | { type: 'left'; id: string }
   | { type: 'addStudent' }
   | { type: 'addBatch' }
   | { type: 'addHoliday' }
@@ -29,6 +39,9 @@ export interface View {
   billMonth: Month
   /** Batches: any month. The screen never goes before the billing start. */
   planMonth: Month
+  itemView: 'out' | 'all'
+  itemSearch: string
+  itemCategory: string
 }
 export interface App {
   store: Store

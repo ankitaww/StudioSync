@@ -37,11 +37,12 @@ export function Summary() {
       <div className="cols">
         <section><h2>Fees</h2>
           {line('Billed', rupees(s.billed), 'This month’s fees and extra classes')}
+          {line('Fines', rupees(s.fines), 'For damaged or lost items, apart from fees')}
           {line('Carried in', rupees(s.carriedIn), 'Owed from earlier months')}
           {s.aheadBefore > 0 && line('Paid ahead earlier', `−${rupees(s.aheadBefore)}`, 'Used against this month')}
           {line('Received by UPI', rupees(s.upi))}
           {line('Received in cash', rupees(s.cash))}
-          {line('Still due', rupees(s.due))}
+          {line('Still due', rupees(s.due), s.finesDue ? `${rupees(s.finesDue)} of it is fines` : '')}
           {line('Paid ahead', rupees(s.ahead), 'Goes to the next month')}
         </section>
         <section><h2>Attendance: {rate(s.overall)}</h2>

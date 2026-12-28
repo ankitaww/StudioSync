@@ -2,7 +2,7 @@ import { ScreenShell } from '../components/Shell'
 import { clock, dayList, longDate, plural, rupees, shortDate } from '../format'
 import { absence, cancelled } from '../messages'
 import {
-  addDays, addVisit, DAY_LONG, DAY_SHORT, dayOfMonth, firstDay, maxOf, minOf, mondayOf, monthOf, removeVisit, saveAttendance, setCancelled, toggleAbsent, weekday, type Batch,
+  addDays, addVisit, DAY_LONG, DAY_SHORT, dayOfMonth, firstDay, maxOf, minOf, mondayOf, monthOf, removeVisit, saveAttendance, setCancelled, toggleAbsent, weekday, type Batch, type LoanState,
 } from '../rules'
 import { DEMO_TODAY } from '../state/clock'
 import { useApp } from '../state/context'
@@ -52,6 +52,7 @@ function ClassCard({ batch: b }: { batch: Batch }) {
   const open = view.openBatch === b.id
   const batchDays = dayList(b, day)
   const creditsBy = (id: string) => book.ledger(id).credits.filter((c) => c.from <= day).length
+  const late = new Set(book.lending().open.filter((l) => l.overdue).map((l) => l.student.id))
   const others = book.data.students
     .filter((s) => book.attends(s, day) && !roster.includes(s) && !visitors.includes(s))
     .sort((x, y) => creditsBy(y.id) - creditsBy(x.id) || x.name.localeCompare(y.name))
@@ -77,7 +78,7 @@ function ClassCard({ batch: b }: { batch: Batch }) {
             return (
               <div className="row flat" key={s.id}>
                 <button className="kid" aria-pressed={away} disabled={future || early} onClick={() => act('', (d) => toggleAbsent(d, b.id, day, s.id))}>
-                  <span className="n"><b>{s.name}</b><small>{early ? batchDays : at >= l.entitlement ? `Free class, ${l.entitlement} already done` : `Class ${at + 1} of ${l.entitlement}`}{due ? `, ${rupees(due)} due` : ''}</small></span>
+                  <span className="n"><b>{s.name}</b><small>{early ? batchDays : at >= l.entitlement ? `Free class, ${l.entitlement} already done` : `Class ${at + 1} of ${l.entitlement}`}{due ? `, ${rupees(due)} due` : ''}</small>{late.has(s.id) && <small className="red">Has items overdue</small>}</span>
                   <span className="tag">{future || early ? 'Expected' : away ? 'Absent' : unknown.includes(s) ? 'Not marked' : 'Present'}</span>
                 </button>
                 {away && marked && <button aria-label={`Message about ${s.name}`} onClick={() => show({ type: 'message', title: 'Absence message', text: absence(s, day, book.ledger(s.id).credits.length > 0), to: [s.id] })}>Message</button>}
@@ -126,6 +127,10 @@ export function Today() {
   const unmarked = book.unmarkedClasses()
   const missing = book.data.students.filter((s) => !book.hasLeft(s.id)).map((s) => ({ s, l: book.ledger(s.id) }))
     .filter((x) => x.l.missedInARow > 1).sort((a, b) => b.l.balance - a.l.balance)
+  const lending = book.lending()
+  const holders = lending.holders.map((h) => ({ ...h, overdue: h.loans.filter((l) => l.overdue) })).filter((h) => h.overdue.length || lending.dueSoon(h.loans[0]!))
+  const names = (list: LoanState[]) => list.map((l) => l.item.name).join(', ')
+  const pieces = (list: LoanState[]) => list.reduce((sum, l) => sum + l.out, 0)
   return (
     <ScreenShell hero={<Hero />}>
       <div className="cols">
@@ -147,7 +152,13 @@ export function Today() {
               <span className="n"><b>{s.name}</b><small>Missed the last {l.missedInARow} classes{l.balance ? ` and has ${rupees(l.balance)} due` : ''}</small></span><span className="tag">Open</span>
             </button>
           ))}
-          {!unmarked.length && !missing.length && <p>Nothing right now. Students who miss two classes in a row show up here.</p>}
+          {holders.map(({ student, loans, overdue }) => (
+            <button className="kid" key={`items-${student.id}`} onClick={() => show({ type: 'return', id: student.id })}>
+              <span className="n"><b>{student.name}</b><small>{overdue.length ? `${plural(pieces(overdue), 'piece')} overdue: ${names(overdue)}` : `Due ${loans[0]!.loan.dueOn === book.today ? 'today' : 'tomorrow'}: ${names(loans.filter((l) => l.loan.dueOn === loans[0]!.loan.dueOn))}`}</small></span>
+              <span className="tag">{overdue.length ? plural(Math.max(...overdue.map((l) => l.daysLate)), 'day') + ' late' : 'Items'}</span>
+            </button>
+          ))}
+          {!unmarked.length && !missing.length && !holders.length && <p>Nothing right now. Students who miss two classes in a row, and items that are due, show up here.</p>}
         </section>
       </div>
     </ScreenShell>

@@ -13,8 +13,8 @@ const today = DEMO_TODAY ?? realToday()
 async function pick() {
   if (import.meta.env.DEV && DEMO_TODAY) {
     // The sample data has its own key, so it never mixes with real records.
-    const { seed } = await import('./data/seed')
-    return <Records repo={localRepository('studio-sync-demo-v1')} today={today} keptIn="studio-sync-demo-v1" seed={seed} />
+    const { sample } = await import('./data/sample')
+    return <Records repo={localRepository('studio-sync-demo-v1')} today={today} keptIn="studio-sync-demo-v1" seed={sample} />
   }
   if (import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY) return <Suspense fallback={<Plain title="Opening…" />}><Cloud today={today} /></Suspense>
   if (import.meta.env.DEV) return <Records repo={localRepository(BROWSER_KEY)} today={today} keptIn={BROWSER_KEY} />

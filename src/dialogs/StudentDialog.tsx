@@ -1,4 +1,5 @@
 import { Modal } from '../components/Modal'
+import { StudentItems } from '../components/StudentItems'
 import { batchName, clock, newId, plural, rupees, shortDate } from '../format'
 import { feeReminder } from '../messages'
 import { addDays, addVisit, DAY_SHORT, dayOfMonth, firstDay, markLeft, monthName, monthOf, switchBatch, weekday, type GapReason, type Month, type SlotStatus } from '../rules'
@@ -42,10 +43,12 @@ export function StudentDialog({ id, month }: { id: string; month: Month }) {
             ))}
           </div>
         ) : active && l.credits.length > 0 && <p className="mut">No other {own.level} batch has a free seat in the next 10 days.</p>}
-        <div><h3 style={{ marginBottom: 8 }}>{monthName(month)} fee</h3>
+        <div><h3 style={{ marginBottom: 8 }}>{monthName(month)} {l.fines > 0 ? 'fee and fines' : 'fee'}</h3>
           <div className="row">
             <span className="sp">{rupees(l.total - l.balance)} of {rupees(l.total)} paid
               {l.opening !== 0 && <small className="mut" style={{ display: 'block' }}>{l.opening > 0 ? `Includes ${rupees(l.opening)} from ${book.notStarted ? 'before' : 'earlier months'}` : `${rupees(-l.opening)} was already paid ahead`}</small>}
+              {l.fines > 0 && <small className="mut" style={{ display: 'block' }}>Includes {rupees(l.fines)} in fines, apart from the {rupees(l.charge)} fee</small>}
+              {l.finesDue > 0 && <small className="mut" style={{ display: 'block' }}>{rupees(l.finesDue)} of what’s due is fines</small>}
               {l.ahead > 0 && <small className="mut" style={{ display: 'block' }}>{rupees(l.ahead)} paid ahead for next month</small>}
             </span>
             {l.balance === 0 ? <span className="tag">{l.total || l.entitlement ? 'Paid' : 'Nothing due'}</span> : live ? <>
@@ -66,6 +69,7 @@ export function StudentDialog({ id, month }: { id: string; month: Month }) {
             </div>
           ))}
         </div>}
+        <StudentItems id={id} month={month} canLend={left === null} />
         {active && <label>{s.joinDate > book.today ? 'Batch' : 'Batch, from the next day'}
           <select value={own.id} onChange={(e) => {
             const to = e.target.value
@@ -81,7 +85,7 @@ export function StudentDialog({ id, month }: { id: string; month: Month }) {
         </label>}
         {active && (s.joinDate > book.today
           ? <p><button onClick={() => { if (act(`${s.name} removed`, (d, today) => markLeft(d, today, id))) show(null) }}>Remove student</button></p>
-          : <div><button onClick={() => act(`${s.name} has left. Today was the last day`, (d, today) => markLeft(d, today, id))}>Student has left</button>
+          : <div><button onClick={() => (book.lending().openFor(id).length ? show({ type: 'left', id }) : act(`${s.name} has left. Today was the last day`, (d, today) => markLeft(d, today, id)))}>Student has left</button>
             <p className="mut" style={{ marginTop: 8, fontSize: 14 }}>Today becomes the last day. Billing stops from next month and any balance stays due.</p></div>)}
         {live && left !== null && monthOf(left) === month && <p><button onClick={() => act(`${s.name} is back in the batch`, (d) => ({
           ...d, enrolments: d.enrolments.map((e) => (e.studentId === id && e.endDate === left ? { ...e, endDate: null } : e)),

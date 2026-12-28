@@ -32,6 +32,8 @@ export interface Ledger {
   charge: number
   /** Fines charged this month for damaged or lost items. Never part of `charge`. */
   fines: number
+  /** How much of the balance is fines. Payments clear the oldest charges first. */
+  finesDue: number
   /** What there was to pay this month: carried in plus charged plus fines, never below 0. */
   total: number
   received: number
@@ -232,6 +234,18 @@ export function createBook(data: StudioData, today: ISODate) {
     const total = Math.max(0, opening + charge + finesNow)
     const closing = opening + charge + finesNow - received
 
+    const upTo = (m: Month) => live || m <= month
+    const charges = [...h.plans.filter((p) => p.month <= month).map((p) => ({ on: firstDay(p.month), amount: chargeOf(p, h.visits), fine: false })),
+      ...fined.filter((f) => upTo(monthOf(f.chargedOn))).map((f) => ({ on: f.chargedOn, amount: f.amount, fine: true }))].sort((a, b) => (a.on < b.on ? 1 : a.on > b.on ? -1 : 0))
+    // What is left unpaid is the newest of the charges.
+    let unpaid = Math.max(0, closing)
+    let finesDue = 0
+    for (const c of charges) {
+      const part = Math.min(unpaid, c.amount)
+      if (c.fine) finesDue += part
+      unpaid -= part
+    }
+
     const marks = h.plans.filter((p) => p.month <= month).flatMap((p) => p.slots).filter((x) => x.status === 'absent' || x.status === 'present')
     const lastPresent = marks.findLastIndex((x) => x.status === 'present')
     const slots = own?.slots ?? []
@@ -240,7 +254,7 @@ export function createBook(data: StudioData, today: ISODate) {
       done: slots.filter((x) => !x.free && (x.status === 'absent' || x.status === 'present')).length,
       visits: visits.filter((v) => (live ? monthOf(v.date) >= month : monthOf(v.date) === month)),
       credits, missedInARow: marks.length - 1 - lastPresent,
-      opening, charge, fines: finesNow, total, received, balance: Math.max(0, closing), ahead: Math.max(0, -closing),
+      opening, charge, fines: finesNow, finesDue, total, received, balance: Math.max(0, closing), ahead: Math.max(0, -closing),
     }
     ledgers.set(key, result)
     return result

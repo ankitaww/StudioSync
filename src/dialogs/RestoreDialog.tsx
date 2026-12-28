@@ -45,6 +45,7 @@ export function RestoreDialog() {
         <p className="red" role="alert">{error}</p>
         {backup && <>
           <div className="note"><b>Backup from {longDate(backup.exportedOn)} {backup.exportedOn.slice(0, 4)}</b>{'\n'}{counts(backup.data)}{backup.sample && !DEMO_TODAY && <>{'\n'}<span className="red">This holds made-up sample students, not real ones.</span></>}</div>
+          {book.data.items.length > 0 && backup.data.items.length === 0 && <p className="red">This backup has no items or loans. Restoring it removes the {plural(book.data.items.length, 'item')} here, with who has them and any fines.</p>}
           <p>This replaces everything here now: {counts(book.data)}. It can’t be undone, so download the current records first.</p>
           <div className="row"><button onClick={downloadBackup}>Download current records</button><button className="main" disabled={busy} onClick={() => void confirm()}>Replace all records</button></div>
         </>}

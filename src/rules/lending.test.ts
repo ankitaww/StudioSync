@@ -142,6 +142,17 @@ describe('fines', () => {
     expect(book.ledger('s1').balance).toBe(300)
     expect(book.balanceAfter(book.data.payments.at(-1)!)).toBe(300)
   })
+  it('stay apart in what is still due: payments clear the oldest charge first', () => {
+    const s2 = returnPieces(give(base(), 'a', 's2', 1), T, T, [back('a', 1, 'lost', { fine: { id: 'f', amount: 500 } })])
+    const paid = (amount: number) => at(recordPayment(s2, T, 'p', 's2', { amount, mode: 'Cash', paidOn: T })).ledger('s2')
+    expect(at(s2).ledger('s2')).toMatchObject({ balance: 3500, finesDue: 500 })
+    expect(paid(1000)).toMatchObject({ balance: 2500, finesDue: 500 })
+    expect(paid(3200)).toMatchObject({ balance: 300, finesDue: 300 })
+    expect(at(s2, '2027-02-01').ledger('s2')).toMatchObject({ balance: 6500, finesDue: 500 })
+    // The fine is older than February's fee, so it is cleared first.
+    const feb = recordPayment(settle(s2, '2027-02-01'), '2027-02-01', 'p', 's2', { amount: 3500, mode: 'Cash', paidOn: '2027-02-01' })
+    expect(at(feb, '2027-02-01').ledger('s2')).toMatchObject({ balance: 3000, finesDue: 0 })
+  })
   it('stop counting when cancelled, and a paid one becomes money ahead', () => {
     const paid = recordPayment(fined(), T, 'p', 's1', { amount: 500, mode: 'UPI', paidOn: T })
     expect(at(cancelFine(paid, T, 'f', 'Found')).ledger('s1')).toMatchObject({ fines: 0, balance: 0, ahead: 500 })

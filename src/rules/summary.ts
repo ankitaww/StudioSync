@@ -38,6 +38,8 @@ export function monthSummary(book: Book, month: Month) {
     billed: sum((l) => l.charge),
     /** For damaged or lost items, kept apart from fees. */
     fines: sum((l) => l.fines),
+    /** How much of what is still due is fines, old ones included. */
+    finesDue: sum((l) => l.finesDue),
     /** Owed from earlier months. */
     carriedIn: sum((l) => Math.max(0, l.opening)),
     /** Paid ahead in earlier months, used against this one. */

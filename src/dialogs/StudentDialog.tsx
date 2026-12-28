@@ -8,7 +8,7 @@ const STATUS: Record<SlotStatus, string> = { present: 'Came', absent: 'Missed', 
 const GAP: Record<GapReason, string> = { holiday: 'Lost to a holiday', cancelled: 'Class cancelled', joined: 'Before joining', timetable: 'Timetable changed' }
 
 export function StudentDialog({ id, month }: { id: string; month: Month }) {
-  const { book, act, show } = useApp()
+  const { book, act, show, unconfirmed } = useApp()
   const s = book.student(id)
   const own = book.currentBatch(id)
   const l = book.ledger(id, month)
@@ -30,7 +30,7 @@ export function StudentDialog({ id, month }: { id: string; month: Month }) {
           const gap = l.gaps[i - (l.entitlement - l.gaps.length)]
           return gap ? <div key={i} className="owed"><b>+1</b>{GAP[gap]}</div> : <div key={i} className="owed"><b>–</b>After leaving</div>
         })}</div>}
-        <p><b>{l.done} of {l.entitlement} classes done.</b> {l.credits.length ? `${plural(l.credits.length, 'compensation class')} to use.` : 'Nothing to make up.'}</p>
+        <p>{l.entitlement > 0 && <b>{l.done} of {l.entitlement} classes done. </b>} {l.credits.length ? `${plural(l.credits.length, 'compensation class')} to use.` : 'Nothing to make up.'}{book.notStarted && ` Billing starts ${shortDate(firstDay(book.settings.billingStartMonth))}.`}</p>
         {l.visits.map((v) => <p key={v.sessionId}>{v.creditKey ? 'Compensation' : 'Extra class'}: {shortDate(v.date)}, {clock(v.batch.time)}{v.marked ? '' : ' (booked)'}</p>)}
         {options.length > 0 ? (
           <div><h3 style={{ marginBottom: 8 }}>Make up a class</h3>
@@ -45,10 +45,10 @@ export function StudentDialog({ id, month }: { id: string; month: Month }) {
         <div><h3 style={{ marginBottom: 8 }}>{monthName(month)} fee</h3>
           <div className="row">
             <span className="sp">{rupees(l.total - l.balance)} of {rupees(l.total)} paid
-              {l.opening !== 0 && <small className="mut" style={{ display: 'block' }}>{l.opening > 0 ? `Includes ${rupees(l.opening)} from earlier months` : `${rupees(-l.opening)} was already paid ahead`}</small>}
+              {l.opening !== 0 && <small className="mut" style={{ display: 'block' }}>{l.opening > 0 ? `Includes ${rupees(l.opening)} from ${book.notStarted ? 'before' : 'earlier months'}` : `${rupees(-l.opening)} was already paid ahead`}</small>}
               {l.ahead > 0 && <small className="mut" style={{ display: 'block' }}>{rupees(l.ahead)} paid ahead for next month</small>}
             </span>
-            {l.balance === 0 ? <span className="tag">Paid</span> : live ? <>
+            {l.balance === 0 ? <span className="tag">{l.total || l.entitlement ? 'Paid' : 'Nothing due'}</span> : live ? <>
               <button onClick={() => show({ type: 'message', title: 'Fee reminder', text: feeReminder(s, l), to: [id] })}>Remind</button>
               <button className="main" onClick={() => show({ type: 'pay', id })}>Record {rupees(l.balance)}</button>
             </> : <span className="red">{rupees(l.balance)} due</span>}
@@ -57,9 +57,9 @@ export function StudentDialog({ id, month }: { id: string; month: Month }) {
         {payments.length > 0 && <div><h3 style={{ marginBottom: 8 }}>Payments</h3>
           {payments.map((p) => (
             <div className="kid" key={p.id} style={{ flexWrap: 'wrap' }}>
-              <span className="n" style={{ minWidth: 150 }}><b className={p.voidedOn ? 'void' : ''}>{rupees(p.amount)}, {p.mode}</b><small>{shortDate(p.paidOn)} {p.paidOn.slice(0, 4)}, receipt {p.receiptNo}</small>
+              <span className="n" style={{ minWidth: 150 }}><b className={p.voidedOn ? 'void' : ''}>{rupees(p.amount)}, {p.mode}</b><small>{shortDate(p.paidOn)} {p.paidOn.slice(0, 4)}, {unconfirmed.has(p.id) ? 'saving…' : `receipt ${p.receiptNo}`}</small>
                 {p.voidedOn && <small>Voided {shortDate(p.voidedOn)}: {p.voidReason}</small>}</span>
-              {!p.voidedOn && <span className="row flat">
+              {!p.voidedOn && !unconfirmed.has(p.id) && <span className="row flat">
                 <button aria-label={`Receipt ${p.receiptNo}`} onClick={() => show({ type: 'receipt', paymentId: p.id })}>Receipt</button>
                 <button aria-label={`Correct receipt ${p.receiptNo}`} onClick={() => show({ type: 'correct', paymentId: p.id })}>Correct</button>
               </span>}
@@ -70,7 +70,8 @@ export function StudentDialog({ id, month }: { id: string; month: Month }) {
           <select value={own.id} onChange={(e) => {
             const to = e.target.value
             const from = s.joinDate > book.today ? s.joinDate : addDays(book.today, 1)
-            act(`Moves to ${batchName(book.batch(to), book.today)} from ${shortDate(from)}`, (d, today) => switchBatch(d, today, id, to, newId()))
+            const enrolmentId = newId()
+            act(`Moves to ${batchName(book.batch(to), book.today)} from ${shortDate(from)}`, (d, today) => switchBatch(d, today, id, to, enrolmentId))
           }}>
             {book.data.batches.map((b) => {
               const full = b.id !== own.id && book.isFull(b)

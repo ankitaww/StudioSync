@@ -2,6 +2,7 @@ import { MonthNav } from '../components/MonthNav'
 import { ScreenShell } from '../components/Shell'
 import { TermStrip } from '../components/TermStrip'
 import { batchName, plural, rupees, shortDate } from '../format'
+import { firstDay } from '../rules'
 import { useApp } from '../state/context'
 
 export function Students() {
@@ -37,7 +38,7 @@ export function Students() {
           return (
             <button className="kid" key={s.id} onClick={() => show({ type: 'student', id: s.id, month })}>
               <span className="n"><b>{s.name}</b><small>{batchName(book.currentBatch(s.id), book.today)}</small>
-                <small>{left && book.hasLeft(s.id, month) ? `Left ${shortDate(left)}, ` : ''}{l.entitlement ? `${l.done} of ${l.entitlement} classes` : `Joins ${shortDate(s.joinDate)}`}{l.credits.length ? `, ${l.credits.length} to make up` : ''}</small></span>
+                <small>{left && book.hasLeft(s.id, month) ? `Left ${shortDate(left)}, ` : ''}{l.entitlement ? `${l.done} of ${l.entitlement} classes` : s.joinDate > book.today ? `Joins ${shortDate(s.joinDate)}` : `Billing starts ${shortDate(firstDay(book.settings.billingStartMonth))}`}{l.credits.length ? `, ${l.credits.length} to make up` : ''}</small></span>
               <TermStrip ledger={l} />
               <span className="fee">{l.balance ? <span className="red">{rupees(l.balance)} due</span> : l.entitlement ? 'Paid' : ''}</span>
             </button>

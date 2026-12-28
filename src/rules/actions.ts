@@ -1,10 +1,11 @@
 import { createBook, sessionId } from './book'
-import { addDays, maxOf, monthOf, monthRange } from './dates'
-import type { Attendance, Batch, ISODate, PaymentMode, Session, Settings, Student, StudioData } from './types'
+import { addDays, addMonths, firstDay, maxOf, monthOf, monthRange } from './dates'
+import type { Attendance, Batch, ISODate, Month, PaymentMode, Session, Settings, Student, StudioData } from './types'
 
 // Every action takes the data and returns new data. Nothing is changed in place.
 
 const editSession = (data: StudioData, batchId: string, date: ISODate, patch: Partial<Session>): StudioData => {
+  if (date < firstDay(data.settings.billingStartMonth)) throw new Error('Classes before billing starts aren’t recorded.')
   const id = sessionId(batchId, date)
   const old = data.sessions.find((s) => s.id === id) ?? { id, batchId, date, status: 'scheduled' as const, marked: false }
   return { ...data, sessions: [...data.sessions.filter((s) => s.id !== id), { ...old, ...patch }] }
@@ -114,6 +115,19 @@ export function changeRules(data: StudioData, today: ISODate, patch: Partial<Pic
   const settings = { ...data.settings, ...patch }
   const { termFee: fee, classCount, extraClassCharge, joinRule } = settings
   return { ...data, settings, terms: data.terms.map((t) => (t.billingMonth >= monthOf(today) ? { ...t, fee, classCount, extraClassCharge, joinRule } : t)) }
+}
+
+/** Why the first billed month can't change any more, or null if it can. */
+export const billingStartProblem = (data: StudioData): string | null =>
+  data.payments.length ? 'It can’t change now that a payment is recorded.'
+    : data.sessions.some((s) => s.marked) ? 'It can’t change now that a class is marked.' : null
+
+/** Drops the terms before the new month. Run `settle` after, which opens any that are missing. */
+export function changeBillingStart(data: StudioData, today: ISODate, month: Month): StudioData {
+  const problem = billingStartProblem(data)
+  if (problem) throw new Error(problem)
+  if (month > addMonths(monthOf(today), 1)) throw new Error('Billing can start next month at the latest.')
+  return { ...data, settings: { ...data.settings, billingStartMonth: month }, terms: data.terms.filter((t) => t.billingMonth >= month) }
 }
 
 /**

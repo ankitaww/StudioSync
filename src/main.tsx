@@ -1,34 +1,23 @@
-import { StrictMode } from 'react'
+import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter } from 'react-router'
-import { App } from './App'
-import { emptyData } from './data/empty'
+import { Plain } from './components/Plain'
 import { localRepository } from './data/localStorage'
-import { monthOf } from './rules'
+import { BROWSER_KEY, Records } from './Records'
 import { DEMO_TODAY, realToday } from './state/clock'
-import { createStore } from './state/store'
 import './styles.css'
 
+const Cloud = lazy(() => import('./cloud/Cloud'))
 const root = createRoot(document.getElementById('root')!)
+const today = DEMO_TODAY ?? realToday()
 
-async function start() {
-  // The sample data has its own key, so it never mixes with real records.
-  const seed = import.meta.env.DEV && DEMO_TODAY ? (await import('./data/seed')).seed : null
-  const key = seed ? 'studio-sync-demo-v1' : 'studio-sync-v1'
-  const repo = localRepository(key)
-  const backups = { get: () => localStorage.getItem(`${key}-last-backup`), set: (date: string) => localStorage.setItem(`${key}-last-backup`, date) }
-  const today = DEMO_TODAY ?? realToday()
-  const store = await createStore(repo, today, seed ?? (() => emptyData(monthOf(today))))
-  repo.subscribe(() => void store.reload())
-  const reset = seed ? async () => { store.act('Sample data restored', () => seed(), today) } : undefined
-  root.render(<StrictMode><BrowserRouter><App store={store} backups={backups} reset={reset} /></BrowserRouter></StrictMode>)
+async function pick() {
+  if (import.meta.env.DEV && DEMO_TODAY) {
+    // The sample data has its own key, so it never mixes with real records.
+    const { seed } = await import('./data/seed')
+    return <Records repo={localRepository('studio-sync-demo-v1')} today={today} keptIn="studio-sync-demo-v1" seed={seed} />
+  }
+  if (import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY) return <Suspense fallback={<Plain title="Opening…" />}><Cloud today={today} /></Suspense>
+  if (import.meta.env.DEV) return <Records repo={localRepository(BROWSER_KEY)} today={today} keptIn={BROWSER_KEY} />
+  return <Plain title="Studio Sync isn’t set up" sub="It was built without its database address and key, so there is nowhere to keep records. docs/supabase-setup.md has the steps." />
 }
-
-start().catch((e: unknown) => {
-  root.render(
-    <main className="band"><div className="in">
-      <h1>Studio Sync can’t open</h1>
-      <p className="sub">The records saved in this browser couldn’t be read. Nothing has been changed. {e instanceof Error ? e.message : ''}</p>
-    </div></main>,
-  )
-})
+void pick().then((page) => root.render(<StrictMode>{page}</StrictMode>))

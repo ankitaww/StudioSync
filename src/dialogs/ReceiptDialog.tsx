@@ -24,6 +24,13 @@ function NameFirst() {
 }
 
 export function ReceiptDialog({ paymentId }: { paymentId: string }) {
+  const { unconfirmed, show } = useApp()
+  // Its number can still change until the payment is saved.
+  if (unconfirmed.has(paymentId)) return <Modal title="Payment receipt" onClose={() => show(null)}><p>Saving the payment. The receipt shows once it has its number.</p></Modal>
+  return <Receipt paymentId={paymentId} />
+}
+
+function Receipt({ paymentId }: { paymentId: string }) {
   const { book, show } = useApp()
   const p = book.data.payments.find((x) => x.id === paymentId)!
   const receipt = useMemo(() => receiptOf(book, p), [book, p])

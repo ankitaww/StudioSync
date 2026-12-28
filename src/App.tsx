@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router'
 import { backupName, makeBackup, type Backup } from './data/backup'
+import { compare } from './data/compare'
 import { Dialogs } from './dialogs/Dialogs'
 import { downloadText } from './files'
 import { createBook, monthOf, type ISODate } from './rules'
@@ -22,7 +23,9 @@ const startView = (book: ReturnType<typeof createBook>): View => ({
 /** Remembers when a backup was made, apart from the records so that undo and restore don't touch it. */
 export interface BackupLog { get: () => ISODate | null; set: (date: ISODate) => void }
 
-export function App({ store, backups, reset }: { store: Store; backups: BackupLog; reset?: () => Promise<void> }) {
+interface Props { store: Store; backups: BackupLog; online: boolean; logOut?: () => Promise<string | null>; reset?: () => Promise<void> }
+
+export function App({ store, backups, online, logOut, reset }: Props) {
   const [lastBackup, setLastBackup] = useState(backups.get)
   const [view, patchView] = useState(() => startView(store.get().book))
   const [dialog, show] = useState<Dialog | null>(null)
@@ -55,7 +58,7 @@ export function App({ store, backups, reset }: { store: Store; backups: BackupLo
   }, [store])
 
   const app = useMemo((): AppState => ({
-    store, view, setView, dialog, show, lastBackup,
+    store, view, setView, dialog, show, lastBackup, keptOnline: online, logOut,
     downloadBackup: () => {
       const { data, today } = store.get().book
       downloadText(backupName(today), JSON.stringify(makeBackup(data, today, DEMO_TODAY !== null)), 'application/json')
@@ -63,13 +66,14 @@ export function App({ store, backups, reset }: { store: Store; backups: BackupLo
       setLastBackup(today)
     },
     restore: async (backup: Backup) => {
-      await store.replace(backup.data, 'Records restored')
+      const { expected, saved } = await store.replace(backup.data, 'Records restored')
       backups.set(backup.exportedOn)
       setLastBackup(backup.exportedOn)
       patchView(startView(store.get().book))
+      return saved && compare(expected, saved, store.get().book.today)
     },
     reset: reset && (() => void reset().then(() => patchView(startView(store.get().book)))),
-  }), [store, view, setView, dialog, reset, lastBackup, backups])
+  }), [store, view, setView, dialog, reset, lastBackup, backups, online, logOut])
   return (
     <AppContext value={app}>
       <Routes>

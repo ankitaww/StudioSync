@@ -12,8 +12,8 @@ export function PaymentDialog({ id }: { id: string }) {
   const [paidOn, setPaidOn] = useState(book.today)
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    show(null)
-    act(`${rupees(+amount)} recorded for ${s.name}`, (d, today) => recordPayment(d, today, newId(), id, { amount: +amount, mode, paidOn }))
+    const paymentId = newId()
+    if (act(`${rupees(+amount)} recorded for ${s.name}`, (d, today) => recordPayment(d, today, paymentId, id, { amount: +amount, mode, paidOn }))) show(null)
   }
   return (
     <Modal title={`Payment from ${s.name}`} onClose={() => show(null)}>

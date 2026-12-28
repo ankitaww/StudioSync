@@ -4,8 +4,8 @@ import type { Attendance, Batch, ISODate, Student, StudioData } from './types'
 
 const editRow = <T extends { id: string }>(rows: T[], id: string, patch: Partial<T>) => rows.map((r) => (r.id === id ? { ...r, ...patch } : r))
 
-export const editStudent = (data: StudioData, id: string, patch: Pick<Student, 'name' | 'phone'>): StudioData =>
-  ({ ...data, students: editRow(data.students, id, patch) })
+export const editStudent = (data: StudioData, id: string, patch: Partial<Pick<Student, 'name' | 'phone' | 'openingBalance' | 'openingCredits'>>): StudioData =>
+  ({ ...data, students: editRow<Student>(data.students, id, patch) })
 
 /** Why a student's joining date can't move to `date`, or null if it can. */
 export function joinDateProblem(data: StudioData, today: ISODate, id: string, date: ISODate): string | null {

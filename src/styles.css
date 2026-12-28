@@ -66,3 +66,5 @@ button.kid:disabled{opacity:1}
 @media(min-width:700px){.tools{grid-template-columns:2fr 1.5fr auto auto}}
 .why{flex:1 1 100%;font-size:14px}.kid small.red{color:var(--redt)}p.red:empty{display:none}
 dialog>[role=status]{position:sticky;z-index:9;bottom:0}dialog .toast{position:static;max-width:none;margin:16px 0 0}
+.offline{margin:0;padding-block:12px;background:var(--ink);color:var(--bg);font-weight:650;position:sticky;top:0;z-index:4}
+.num{width:92px;text-align:right}

@@ -23,8 +23,8 @@ export interface Settings {
   /** Only ever goes up, even through undo and restore. See keepReceiptCounter. */
   nextReceiptNo: number
 }
-/** openingBalance: whole rupees owed from before the app was used. */
-export interface Student { id: string; name: string; phone: string; joinDate: ISODate; openingBalance: number }
+/** openingBalance: whole rupees owed from before the app was used. openingCredits: compensation classes left from then. */
+export interface Student { id: string; name: string; phone: string; joinDate: ISODate; openingBalance: number; openingCredits: number }
 /** The weekdays a batch meets from a date on. days: 0 = Sunday … 6 = Saturday, two or more. */
 export interface Schedule { from: ISODate; days: number[] }
 /** schedules: in date order; each runs until the next one starts. Read them with daysOn. time: 24h HH:MM. */

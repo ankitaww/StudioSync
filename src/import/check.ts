@@ -1,8 +1,10 @@
 import { batchName } from '../format'
+import { MAX_OPENING_CREDITS } from '../data/validate'
 import { createBook, importStudents, settle, type Book, type ISODate, type NewStudent } from '../rules'
 
 export type Cell = string | number | boolean | Date | null | undefined
-export const COLUMNS = ['Name', 'Parent phone', 'Batch', 'Join date', 'Amount already owed'] as const
+export const COLUMNS = ['Name', 'Parent phone', 'Batch', 'Join date', 'Amount already owed', 'Compensation classes left'] as const
+const OPTIONAL: string[] = ['Amount already owed', 'Compensation classes left']
 
 export interface CheckedRow {
   /** Row number as the spreadsheet shows it. */
@@ -12,6 +14,7 @@ export interface CheckedRow {
   batch: string
   joinDate: ISODate | null
   owed: number
+  credits: number
   problems: string[]
   /** What this student will owe once imported. */
   due: number
@@ -42,7 +45,7 @@ export function readDate(cell: Cell): ISODate | null {
   return y >= 1950 && y < 2100 && real.getMonth() === m - 1 && real.getDate() === d ? `${y}-${pad(m)}-${pad(d)}` : null
 }
 
-function readOwed(cell: Cell): number | null {
+function readWhole(cell: Cell): number | null {
   const text = words(cell).replace(/^(₹|rs\.?)\s*/i, '').replace(/,/g, '')
   if (text === '') return 0
   return /^\d+(\.0+)?$/.test(text) && Number.isSafeInteger(+text) ? +text : null
@@ -55,7 +58,7 @@ export function checkRows(table: Cell[][], book: Book, newId: () => string): Che
   const top = table.findIndex((r) => !isBlank(r))
   const heading = (table[top] ?? []).map((c) => plain(words(c)))
   const at = COLUMNS.map((c) => heading.indexOf(c.toLowerCase()))
-  const missing = COLUMNS.filter((c, i) => at[i] === -1 && c !== 'Amount already owed')
+  const missing = COLUMNS.filter((c, i) => at[i] === -1 && !OPTIONAL.includes(c))
   if (missing.length) throw new Error(`The first row needs these column names: ${missing.join(', ')}. The template has them.`)
 
   const known = new Set(book.data.students.filter((s) => !book.hasLeft(s.id)).map((s) => `${plain(s.name)}|${phoneKey(s.phone)}`))
@@ -69,7 +72,8 @@ export function checkRows(table: Cell[][], book: Book, newId: () => string): Che
     const phone = words(cell(1))
     const batch = words(cell(2))
     const joinDate = readDate(cell(3))
-    const owed = readOwed(cell(4))
+    const owed = readWhole(cell(4))
+    const credits = readWhole(cell(5))
     const problems: string[] = []
     if (!name) problems.push('No name')
     else if (name.length > 60) problems.push('Name is over 60 characters')
@@ -80,17 +84,18 @@ export function checkRows(table: Cell[][], book: Book, newId: () => string): Che
     if (matches.length > 1) problems.push('Two batches have this name')
     if (!joinDate) problems.push(words(cell(3)) ? `“${words(cell(3))}” isn’t a day/month/year date` : 'No join date')
     if (owed === null) problems.push('Amount owed isn’t in whole rupees')
+    if (credits === null || credits > MAX_OPENING_CREDITS) problems.push(`Compensation classes left isn’t a whole number up to ${MAX_OPENING_CREDITS}`)
     const key = `${plain(name)}|${phoneKey(phone)}`
     if (name && known.has(key)) problems.push('Looks like a duplicate: same name and phone')
     const to = matches[0]
     if (!problems.length && to && (taken.get(to.id) ?? 0) >= to.seats) problems.push(`Batch is full (${to.seats} seats)`)
-    const row: CheckedRow = { line: i + 1, name, phone, batch, joinDate, owed: owed ?? 0, problems, due: 0 }
+    const row: CheckedRow = { line: i + 1, name, phone, batch, joinDate, owed: owed ?? 0, credits: credits ?? 0, problems, due: 0 }
     if (!problems.length && to && joinDate) {
       known.add(key)
       taken.set(to.id, (taken.get(to.id) ?? 0) + 1)
       const id = newId()
       ids.set(row, id)
-      good.push({ student: { id, name, phone, joinDate, openingBalance: row.owed }, batchId: to.id, enrolmentId: newId() })
+      good.push({ student: { id, name, phone, joinDate, openingBalance: row.owed, openingCredits: row.credits }, batchId: to.id, enrolmentId: newId() })
     }
     return [row]
   })

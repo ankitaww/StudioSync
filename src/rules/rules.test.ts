@@ -16,7 +16,7 @@ const look = (name: string, data = seed(), today = T) => at(data, today).ledger(
 const extras = (l: ReturnType<typeof look>) => l.visits.filter((v) => !v.creditKey).length
 const comps = (l: ReturnType<typeof look>) => l.visits.filter((v) => v.creditKey).length
 const absences = (l: ReturnType<typeof look>) => l.slots.filter((s) => s.status === 'absent').length
-const join = (data: StudioData, date: ISODate, batch = 'b1') => addStudent(data, { id: 'new', name: 'New', phone: '', joinDate: date, openingBalance: 0 }, batch, 'enew')
+const join = (data: StudioData, date: ISODate, batch = 'b1') => addStudent(data, { id: 'new', name: 'New', phone: '', joinDate: date, openingBalance: 0, openingCredits: 0 }, batch, 'enew')
 
 describe('dates', () => {
   it('uses the date in India', () => {

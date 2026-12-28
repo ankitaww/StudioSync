@@ -15,8 +15,9 @@ export function CorrectPayment({ paymentId }: { paymentId: string }) {
   const back = () => show({ type: 'student', id: p.studentId, month: book.currentMonth })
   const submit = (e: FormEvent) => {
     e.preventDefault()
+    const newOne = replace ? { id: newId(), amount: +amount, mode, paidOn } : null
     if (act(replace ? `Receipt ${p.receiptNo} voided and corrected` : `Receipt ${p.receiptNo} voided`,
-      (d, today) => correctPayment(d, today, paymentId, reason, replace ? { id: newId(), amount: +amount, mode, paidOn } : null))) back()
+      (d, today) => correctPayment(d, today, paymentId, reason, newOne))) back()
   }
   return (
     <Modal title={`Correct receipt ${p.receiptNo}`} onClose={back}>

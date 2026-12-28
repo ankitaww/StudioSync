@@ -1,4 +1,4 @@
-import { addMonths, daysIn, firstDay, lastDay, maxOf, monthOf, monthRange, weekday } from './dates'
+import { addMonths, daysIn, firstDay, lastDay, maxOf, minOf, monthOf, monthRange, weekday } from './dates'
 import { daysOn, meetsOn } from './schedule'
 import { byPaidOn, counts } from './payments'
 import type { Attendance, Batch, Enrolment, ISODate, Month, Payment, Session, Student, StudioData, Term } from './types'
@@ -173,10 +173,13 @@ export function createBook(data: StudioData, today: ISODate) {
     const through = visits.reduce((m, v) => maxOf(m, monthOf(v.date)), currentMonth)
     const from = maxOf(settings.billingStartMonth, monthOf(s.joinDate))
     const plans = monthRange(from, through).filter((m) => isBilled(s, m)).map((m) => plan(s, m))
-    const credits = plans.flatMap((p): Credit[] => [
+    // Brought in from before the app, so they are there to see even before billing starts.
+    const broughtIn = firstDay(maxOf(minOf(settings.billingStartMonth, currentMonth), monthOf(s.joinDate)))
+    const opening = Array.from({ length: s.openingCredits }, (_, i): Credit => ({ key: `opening|${i + 1}`, from: broughtIn }))
+    const credits = [...opening, ...plans.flatMap((p): Credit[] => [
       ...p.gaps.map((_, i) => ({ key: `gap|${p.month}|${i + 1}`, from: firstDay(p.month) })),
       ...p.slots.filter((x) => x.status === 'absent' && !x.free).map((x) => ({ key: `absence|${sessionId(x.batch.id, x.date)}`, from: x.date })),
-    ])
+    ])]
     // Each visit takes the oldest credit already earned by that day.
     const free = [...credits]
     for (const v of visits) {
@@ -280,11 +283,13 @@ export function createBook(data: StudioData, today: ISODate) {
   function makeUpOptions(id: string, dates: ISODate[]) {
     const own = currentBatch(id)
     const { credits } = ledger(id)
-    return dates.filter((d) => credits.some((c) => c.from <= d && !expired(c, monthOf(d)))).flatMap((date) => batchesOn(date)
+    return dates.filter((d) => d >= firstDay(settings.billingStartMonth) && credits.some((c) => c.from <= d && !expired(c, monthOf(d)))).flatMap((date) => batchesOn(date)
       .filter((b) => b.level === own.level && b.id !== own.id && isHeld(b.id, date) && !session(b.id, date).marked && freeSeatsAt(b, date) > 0
         && !visitorsAt(b.id, date).some((v) => v.id === id) && !roster(b.id, date).some((v) => v.id === id))
       .map((b) => ({ batch: b, date })))
   }
+  /** Billing starts in a later month, so nothing is billed or marked yet. */
+  const notStarted = settings.billingStartMonth > currentMonth
   const nextBill = () => {
     const month = addMonths(currentMonth, 1)
     const count = data.students.filter((s) => leftOn(s.id) === null && s.joinDate <= firstDay(month)).length
@@ -294,7 +299,7 @@ export function createBook(data: StudioData, today: ISODate) {
   return {
     data, today, currentMonth, settings, student, batch, holidays, session, isHeld, batchesOn, scheduledDates, heldDates,
     leftOn, hasLeft, currentBatch, attends, roster, size, isFull, openSeats, visitorsAt, isAbsent, recordOf, enrolmentsOf, freeSeatsAt, isBilled, termFor,
-    paymentsOf, balanceAfter, ledger, allVisits: (id: string) => history(id).visits, studentsIn, billedIn, feeTotals, unmarkedClasses, makeUpOptions, nextBill,
+    paymentsOf, balanceAfter, ledger, allVisits: (id: string) => history(id).visits, studentsIn, billedIn, feeTotals, unmarkedClasses, makeUpOptions, nextBill, notStarted,
   }
 }
 export type Book = ReturnType<typeof createBook>
@@ -305,7 +310,7 @@ export function quote(data: StudioData, today: ISODate, joinDate: ISODate, batch
   const month = monthOf(joinDate)
   const book = createBook({
     ...data,
-    students: [...data.students, { id, name: '', phone: '', joinDate, openingBalance: 0 }],
+    students: [...data.students, { id, name: '', phone: '', joinDate, openingBalance: 0, openingCredits: 0 }],
     enrolments: [...data.enrolments, { id, studentId: id, batchId, startDate: joinDate, endDate: null }],
   }, today)
   const { charge, entitlement, gaps } = book.ledger(id, month)

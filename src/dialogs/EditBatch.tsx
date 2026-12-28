@@ -8,6 +8,7 @@ import { useApp } from '../state/context'
 export function EditBatch({ batchId }: { batchId: string }) {
   const { book, act, show } = useApp()
   const b = book.batch(batchId)
+  const [seen] = useState(book.data)
   const tomorrow = addDays(book.today, 1)
   const planned = nextSchedule(b, book.today)
   const now = daysOn(b, book.today)
@@ -26,7 +27,7 @@ export function EditBatch({ batchId }: { batchId: string }) {
     const done = act('Batch saved', (d, today) => {
       const next = editBatch(d, today, batchId, { level, time, seats: +seats })
       return changed ? changeDays(next, today, batchId, start, days) : next
-    })
+    }, book.today, seen)
     if (done) show(null)
   }
   return (

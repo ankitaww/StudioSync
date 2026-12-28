@@ -43,4 +43,5 @@ export function monthRange(from: Month, to: Month): Month[] {
   return out
 }
 export const monthName = (month: Month) => MONTH_LONG[+month.slice(5) - 1] ?? ''
+export const minOf = <T extends string>(a: T, b: T): T => (a < b ? a : b)
 export const maxOf = <T extends string>(a: T, b: T): T => (a > b ? a : b)

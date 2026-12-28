@@ -1,5 +1,8 @@
 import { useState } from 'react'
 import { Modal } from '../components/Modal'
+import { RestoreResult } from '../components/RestoreResult'
+import type { Comparison } from '../data/compare'
+import { UnreachableError } from '../data/repository'
 import { readBackup, type Backup } from '../data/backup'
 import { longDate, plural } from '../format'
 import type { StudioData } from '../rules'
@@ -12,6 +15,7 @@ export function RestoreDialog() {
   const { book, show, restore, downloadBackup } = useApp()
   const [backup, setBackup] = useState<Backup | null>(null)
   const [error, setError] = useState('')
+  const [result, setResult] = useState<Comparison | null | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const choose = async (file: File | undefined) => {
     setBackup(null)
@@ -27,13 +31,13 @@ export function RestoreDialog() {
     if (!backup) return
     setBusy(true)
     try {
-      await restore(backup)
-      show(null)
+      setResult(await restore(backup))
     } catch (e) {
-      setError(`Nothing was changed. ${e instanceof Error ? e.message : ''}`)
+      setError(e instanceof UnreachableError ? 'Couldn’t confirm that this was saved. Close this and check the records once you’re connected.' : `Nothing was changed. ${e instanceof Error ? e.message : ''}`)
       setBusy(false)
     }
   }
+  if (result !== undefined) return <Modal title="Backup restored" onClose={() => show(null)}><RestoreResult result={result} onDone={() => show(null)} /></Modal>
   return (
     <Modal title="Restore a backup" onClose={() => show(null)}>
       <div className="stk">

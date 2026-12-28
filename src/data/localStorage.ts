@@ -1,6 +1,6 @@
-import { keepReceiptCounter, type StudioData } from '../rules'
+import type { Payment, StudioData } from '../rules'
 import { DATA_VERSION, migrate, withVersion } from './migrate'
-import { applyChanges, type Repository } from './repository'
+import { applySaved, type Receipts, type Repository } from './repository'
 import { validate } from './validate'
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>
@@ -24,7 +24,11 @@ export function localRepository(key: string, storage: Store = localStorage): Rep
     commit: async (changes) => {
       const saved = read()
       if (!saved) throw new Error('The saved records are missing.')
-      write(keepReceiptCounter(applyChanges(saved.data, changes), saved.data.settings.nextReceiptNo))
+      const known = new Set(saved.data.payments.map((p) => p.id))
+      const added = changes.tables.flatMap((t) => (t.table === 'payments' ? t.upsert : [])).map((r) => (r as Payment).id).filter((id) => !known.has(id))
+      const receipts: Receipts = Object.fromEntries(added.map((id, i) => [id, saved.data.settings.nextReceiptNo + i]))
+      write(applySaved(saved.data, changes, receipts))
+      return receipts
     },
     replace: async (data) => write(data),
     subscribe: (onChange) => {

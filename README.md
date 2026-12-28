@@ -51,4 +51,4 @@ Balances, credits and class counts are never stored. They are worked out from th
 - **Voided payments** stay on record. Leave them out of totals with `counts(payment)`.
 - **Spreadsheets:** write names and phones with `text()`, so nothing typed by a person can run as a formula.
 
-The host must send every path to `index.html`, because each screen has its own route.
+The host must send every path to `index.html`, because each screen has its own route. `vercel.json` does this on Vercel.

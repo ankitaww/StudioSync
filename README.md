@@ -1,6 +1,6 @@
 # Studio Sync
 
-Fees, attendance and schedule for one small classical dance institute. The original clickable prototype is in `docs/prototype.html`.
+Fees, attendance, schedule and lending for one small classical dance institute. The original clickable prototype is in `docs/prototype.html`.
 
 ```
 npm install
@@ -25,7 +25,7 @@ Dev uses sample data in the browser. With `DEMO_TODAY=` in `.env.development.loc
 
 ## Where things are
 
-- `src/rules`: fees, credits and timetable. No UI, storage or clock; today's date is passed in.
+- `src/rules`: fees, credits, timetable and lending (`lending.ts`). No UI, storage or clock; today's date is passed in.
 - `src/data`: the `Repository` interface, with a Supabase version and a local storage version (for dev and tests), and the checks on every record.
 - `supabase/migrations`: the tables, who can read them, and the functions that save. `supabase/tests` is for tests only.
 - `src/cloud`: login and the connection to Supabase.
@@ -38,7 +38,7 @@ Dev uses sample data in the browser. With `DEMO_TODAY=` in `.env.development.loc
 - `src/state`: what is on screen, saving, undo, and changes from other devices.
 - `src/screens`, `src/dialogs`, `src/components`: the UI.
 
-Balances, credits and class counts are never stored. They are worked out from the records in `src/rules/book.ts`.
+Balances, credits, class counts, and what is out or overdue are never stored. They are worked out from the records in `src/rules/book.ts` and `src/rules/lending.ts`.
 
 ## Rules worth knowing before changing code
 
@@ -48,6 +48,10 @@ Balances, credits and class counts are never stored. They are worked out from th
 - **Edit forms** pass the records they were opened on to `act`, so they can't write old details over newer ones.
 - **The billing start** can only change until the first payment or marked class.
 - **Receipt numbers** are given by the database. Don't show one while its payment is in `unconfirmed`. They only go up, even through undo and restore, so gaps are normal.
+- **Lending:** available is owned, less what is out, less what is damaged or lost and not yet put right. `validate` and the database both check this on every save, because undo and other devices can change what is free. An item that has been lent can be retired, but not deleted.
+- **Writing off** closes a return and lowers the number owned in one step. Never do only one of them, or the piece is counted twice.
+- **Fines** join a student's balance but are never part of the fee: use `ledger.fines` and `ledger.finesDue`, not `charge`. They are cancelled with a reason, never edited or deleted. Payments clear the oldest charge first.
+- **Test data:** `sample()` is `seed()` plus items and loans. `seed()` has none, so older tests keep their results.
 - **Voided payments** stay on record. Leave them out of totals with `counts(payment)`.
 - **Spreadsheets:** write names and phones with `text()`, so nothing typed by a person can run as a formula.
 
